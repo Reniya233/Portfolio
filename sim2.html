@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Anthropocene Reviewed — Interactive Study Guide</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Playfair Display for editorial minimal feel -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#FAF7F2',
+                        sand: '#EFE9E0',
+                        clay: '#D6C7B2',
+                        espresso: '#2C221E',
+                        bark: '#5C4A42',
+                        sage: {
+                            light: '#E3EAE4',
+                            DEFAULT: '#7C9082',
+                            dark: '#526357'
+                        },
+                        burgundy: {
+                            light: '#F4E8EA',
+                            DEFAULT: '#6B2737',
+                            dark: '#4A1824'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF7F2;
+            color: #2C221E;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FAF7F2;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D6C7B2;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #7C9082;
+        }
+        .fade-in {
+            animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .typing-dot {
+            animation: typingBounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-burgundy selection:text-cream">
+
+    <!-- Top Minimal Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-cream/90 backdrop-blur-md border-b border-clay/50">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-burgundy text-cream flex items-center justify-center font-serif font-semibold text-lg shadow-sm">
+                    A
+                </div>
+                <div>
+                    <h1 class="font-serif font-semibold text-base sm:text-lg tracking-tight text-espresso leading-none">
+                        The Anthropocene Reviewed
+                    </h1>
+                    <p class="text-[11px] text-bark uppercase tracking-widest mt-0.5">No-BS ELA Survival Guide</p>
+                </div>
+            </div>
+
+            <!-- Star Rating Widget (Interactive Easter Egg) -->
+            <div class="hidden sm:flex items-center gap-1.5 bg-sand px-3 py-1.5 rounded-full border border-clay/40" title="Rate your current mood about ELA">
+                <span class="text-xs text-bark font-medium mr-1">ELA Survival Rating:</span>
+                <div id="header-stars" class="flex items-center text-burgundy cursor-pointer">
+                    <i data-lucide="star" class="w-3.5 h-3.5 fill-burgundy"></i>
+                    <i data-lucide="star" class="w-3.5 h-3.5 fill-burgundy"></i>
+                    <i data-lucide="star" class="w-3.5 h-3.5 fill-burgundy"></i>
+                    <i data-lucide="star" class="w-3.5 h-3.5 fill-burgundy"></i>
+                    <i data-lucide="star" class="w-3.5 h-3.5 fill-burgundy"></i>
+                </div>
+            </div>
+
+            <!-- One-Click Copy Full Source Code Button for GitHub -->
+            <button onclick="copyFullSourceCode()" id="copy-source-btn" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-burgundy hover:bg-burgundy-dark text-cream border border-cream/80 text-xs font-medium shadow-sm transition-all hover:-translate-y-0.5 cursor-pointer" title="Copy the complete HTML file for GitHub">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span id="copy-source-label">Copy Code</span>
+            </button>
+        </div>
+
+        <!-- Mobile & Desktop Tab Switcher -->
+        <nav class="max-w-6xl mx-auto px-4 sm:px-6 flex gap-1 sm:gap-2 overflow-x-auto pb-0">
+            <button onclick="switchTab('tldr')" id="tab-tldr" class="nav-tab active flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-burgundy text-burgundy whitespace-nowrap transition-colors">
+                <i data-lucide="zap" class="w-4 h-4"></i>
+                <span>The 60-Sec TL;DR</span>
+            </button>
+            <button onclick="switchTab('essays')" id="tab-essays" class="nav-tab flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-bark hover:text-espresso whitespace-nowrap transition-colors">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+                <span>Key Essays</span>
+            </button>
+            <button onclick="switchTab('themes')" id="tab-themes" class="nav-tab flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-bark hover:text-espresso whitespace-nowrap transition-colors">
+                <i data-lucide="compass" class="w-4 h-4"></i>
+                <span>Themes & Cheat Sheet</span>
+            </button>
+            <button onclick="switchTab('chat')" id="tab-chat" class="nav-tab flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-bark hover:text-espresso whitespace-nowrap transition-colors">
+                <i data-lucide="message-square" class="w-4 h-4"></i>
+                <span>Chat with "Characters"</span>
+                <span class="ml-1 px-1.5 py-0.5 text-[10px] font-semibold uppercase bg-sage-light text-sage-dark rounded-full">AI</span>
+            </button>
+        </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
+
+        <!-- TAB 1: THE 60-SEC TL;DR (Plot & Premise) -->
+        <section id="view-tldr" class="view-section fade-in space-y-8">
+            <!-- Hero Hook -->
+            <div class="bg-sand/70 border border-clay/60 rounded-2xl p-6 sm:p-10 relative overflow-hidden">
+                <div class="max-w-3xl relative z-10">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-sage-light text-sage-dark mb-4">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Zero Fluff Summary
+                    </span>
+                    <h2 class="font-serif text-2xl sm:text-4xl font-semibold text-espresso leading-tight mb-4">
+                        Wait—there’s no actual plot?!
+                    </h2>
+                    <p class="text-bark text-base sm:text-lg leading-relaxed mb-6">
+                        Good news if you hate tracking 50 fictional characters: <strong class="text-espresso font-semibold">This is a non-fiction essay collection</strong>, not a novel. John Green (the guy who wrote <em>The Fault in Our Stars</em>) takes random, everyday things from the human-centered era (the "Anthropocene") and reviews them on a 5-star scale—like a Yelp review for existence.
+                    </p>
+                    <div class="flex flex-wrap gap-3">
+                        <button onclick="switchTab('chat')" class="px-5 py-2.5 bg-burgundy hover:bg-burgundy-dark text-cream text-sm font-medium rounded-xl transition-all shadow-sm flex items-center gap-2">
+                            <i data-lucide="message-circle" class="w-4 h-4"></i>
+                            Ask John Green to Explain It
+                        </button>
+                        <button onclick="switchTab('essays')" class="px-5 py-2.5 bg-cream hover:bg-sand text-espresso border border-clay text-sm font-medium rounded-xl transition-all flex items-center gap-2">
+                            Explore Top Essays
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3-Column Breakdown of Structure -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-cream border border-clay/60 rounded-2xl p-6 shadow-sm hover:border-sage transition-colors">
+                    <div class="w-10 h-10 rounded-xl bg-burgundy-light text-burgundy flex items-center justify-center mb-4">
+                        <i data-lucide="globe" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-serif text-lg font-semibold text-espresso mb-2">1. What is the "Anthropocene"?</h3>
+                    <p class="text-sm text-bark leading-relaxed">
+                        It’s the proposed geological age we live in right now—where <strong>humans</strong> are the single biggest force reshaping Earth's climate, ecosystems, and future.
+                    </p>
+                </div>
+
+                <div class="bg-cream border border-clay/60 rounded-2xl p-6 shadow-sm hover:border-sage transition-colors">
+                    <div class="w-10 h-10 rounded-xl bg-sage-light text-sage-dark flex items-center justify-center mb-4">
+                        <i data-lucide="star-half" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-serif text-lg font-semibold text-espresso mb-2">2. Why the 5-Star Scale?</h3>
+                    <p class="text-sm text-bark leading-relaxed">
+                        The internet forces us to rate everything from tacos to hospitals out of 5 stars. Green uses that absurd, corporate rating system as a Trojan horse to talk about grief, anxiety, awe, and what it means to be alive.
+                    </p>
+                </div>
+
+                <div class="bg-cream border border-clay/60 rounded-2xl p-6 shadow-sm hover:border-sage transition-colors">
+                    <div class="w-10 h-10 rounded-xl bg-sand text-espresso flex items-center justify-center mb-4 border border-clay/50">
+                        <i data-lucide="user-check" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-serif text-lg font-semibold text-espresso mb-2">3. The "Plot" Arc</h3>
+                    <p class="text-sm text-bark leading-relaxed">
+                        The hidden storyline is <strong>John Green's personal mental health journey</strong>. Written mostly during lockdowns and bouts of severe OCD/depression, the book moves from cynicism and isolation toward radical hope and connection.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Interactive ELA Class Discussion Generator -->
+            <div class="bg-espresso text-cream rounded-2xl p-6 sm:p-8 shadow-md">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                    <div>
+                        <span class="text-xs uppercase tracking-widest text-sage font-semibold">Emergency Classroom Rescue</span>
+                        <h3 class="font-serif text-xl sm:text-2xl font-medium mt-1">Need something smart to say in class right now?</h3>
+                    </div>
+                    <button onclick="generateSmartComment()" class="px-4 py-2.5 bg-sage hover:bg-sage-dark text-cream text-sm font-medium rounded-xl transition-colors flex items-center gap-2 shrink-0">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        Generate Smart Take
+                    </button>
+                </div>
+                <div class="bg-bark/40 border border-bark rounded-xl p-4 sm:p-5">
+                    <p id="smart-comment-text" class="text-sand text-sm sm:text-base italic leading-relaxed">
+                        "What’s cool about Green’s use of the 5-star rating system is how it highlights the absurdity of trying to quantify deeply emotional human experiences—like grief or wonder—using a metric designed for consumer products."
+                    </p>
+                    <div class="mt-3 flex items-center justify-between text-xs text-clay">
+                        <span id="smart-comment-tag">Works for: Any general discussion</span>
+                        <button onclick="copySmartComment()" class="hover:text-cream flex items-center gap-1 transition-colors">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> <span id="copy-label">Copy quote</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: KEY ESSAYS (Interactive Explorer) -->
+        <section id="view-essays" class="view-section hidden fade-in space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-espresso">The Essential Essays</h2>
+                    <p class="text-sm text-bark mt-1">Click any essay card to see the summary, its star rating, and why your ELA teacher cares about it.</p>
+                </div>
+                <!-- Filter Pills -->
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="filterEssays('all')" class="essay-filter active px-3 py-1.5 rounded-full text-xs font-medium bg-espresso text-cream transition-colors" data-filter="all">All</button>
+                    <button onclick="filterEssays('high')" class="essay-filter px-3 py-1.5 rounded-full text-xs font-medium bg-sand text-bark hover:text-espresso transition-colors" data-filter="high">4.5 - 5 Stars</button>
+                    <button onclick="filterEssays('low')" class="essay-filter px-3 py-1.5 rounded-full text-xs font-medium bg-sand text-bark hover:text-espresso transition-colors" data-filter="low">1 - 3 Stars</button>
+                </div>
+            </div>
+
+            <!-- Essays Grid -->
+            <div id="essays-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Populated via JS -->
+            </div>
+        </section>
+
+        <!-- TAB 3: THEMES & CHEAT SHEET -->
+        <section id="view-themes" class="view-section hidden fade-in space-y-8">
+            <div>
+                <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-espresso">Major Themes & Motifs</h2>
+                <p class="text-sm text-bark mt-1">Every essay connects back to these 4 core ideas. Use these as thesis statements for essays.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Theme 1 -->
+                <div class="bg-cream border border-clay/70 rounded-2xl p-6 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-burgundy-light text-burgundy">Theme 01</span>
+                        <i data-lucide="heart-handshake" class="w-5 h-5 text-burgundy"></i>
+                    </div>
+                    <h3 class="font-serif text-xl font-semibold text-espresso">Radical Empathy & Paying Attention</h3>
+                    <p class="text-sm text-bark leading-relaxed">
+                        Green argues that "paying attention is a form of reciprocity with the living world." Whether he's examining a scratch-and-sniff sticker or viral meningitis, closely noticing ordinary things pulls us out of self-absorption and connects us to other people.
+                    </p>
+                    <div class="pt-2 border-t border-clay/40 text-xs text-bark">
+                        <strong class="text-espresso">Key Quote:</strong> "We all use math every day; to predict weather, to tell time... Wait no—'Our attention is the most precious resource we have.'"
+                    </div>
+                </div>
+
+                <!-- Theme 2 -->
+                <div class="bg-cream border border-clay/70 rounded-2xl p-6 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-sage-light text-sage-dark">Theme 02</span>
+                        <i data-lucide="scale" class="w-5 h-5 text-sage-dark"></i>
+                    </div>
+                    <h3 class="font-serif text-xl font-semibold text-espresso">The Flaws of Quantification</h3>
+                    <p class="text-sm text-bark leading-relaxed">
+                        Modern life tries to reduce everything—movies, doctors, human worth—to data points and star ratings. Green deliberately breaks his own rating system (giving 1 star to mosquitoes, 5 stars to mundane moments) to prove that the best and worst parts of life can't be measured on a scale.
+                    </p>
+                    <div class="pt-2 border-t border-clay/40 text-xs text-bark">
+                        <strong class="text-espresso">ELA Tip:</strong> Mention <em>irony</em>—he uses a corporate rating tool to critique consumer culture.
+                    </div>
+                </div>
+
+                <!-- Theme 3 -->
+                <div class="bg-cream border border-clay/70 rounded-2xl p-6 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-sand text-espresso border border-clay">Theme 03</span>
+                        <i data-lucide="cloud-sun" class="w-5 h-5 text-bark"></i>
+                    </div>
+                    <h3 class="font-serif text-xl font-semibold text-espresso">Vulnerability, Mental Health & Hope</h3>
+                    <p class="text-sm text-bark leading-relaxed">
+                        Rather than pretending to be an all-knowing expert, Green openly shares his struggles with OCD, anxiety, and despair during the pandemic. Hope, in his view, isn't naive optimism—it's choosing to love a fragile world even though you know things end.
+                    </p>
+                    <div class="pt-2 border-t border-clay/40 text-xs text-bark">
+                        <strong class="text-espresso">Key Concept:</strong> "Fall in love with the world" despite its impermanence.
+                    </div>
+                </div>
+
+                <!-- Theme 4 -->
+                <div class="bg-cream border border-clay/70 rounded-2xl p-6 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-burgundy-light text-burgundy">Theme 04</span>
+                        <i data-lucide="footprints" class="w-5 h-5 text-burgundy"></i>
+                    </div>
+                    <h3 class="font-serif text-xl font-semibold text-espresso">Human Impact & Contradiction</h3>
+                    <p class="text-sm text-bark leading-relaxed">
+                        Humans are simultaneously capable of breathtaking beauty (like the Lascaux cave paintings or the Voyager Golden Record) and catastrophic destruction (climate change, species extinction). Both truths exist at the exact same time.
+                    </p>
+                    <div class="pt-2 border-t border-clay/40 text-xs text-bark">
+                        <strong class="text-espresso">ELA Tip:</strong> Use the word <em>duality</em> or <em>paradox</em> when writing about this.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Literary Devices Mini-Glossary -->
+            <div class="bg-sand/60 border border-clay/60 rounded-2xl p-6">
+                <h3 class="font-serif text-lg font-semibold text-espresso mb-4">3 Literary Devices Your Teacher Will Look For</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-cream p-4 rounded-xl border border-clay/40">
+                        <h4 class="font-semibold text-sm text-burgundy">Juxtaposition</h4>
+                        <p class="text-xs text-bark mt-1 leading-relaxed">Placing tiny, silly things (Diet Dr Pepper) right next to massive existential topics (mortality and depression) to create emotional impact.</p>
+                    </div>
+                    <div class="bg-cream p-4 rounded-xl border border-clay/40">
+                        <h4 class="font-semibold text-sm text-sage-dark">Personal Anecdote</h4>
+                        <p class="text-xs text-bark mt-1 leading-relaxed">Starting with historical facts or pop-culture trivia, then pivoting smoothly into a vulnerable story from his own life.</p>
+                    </div>
+                    <div class="bg-cream p-4 rounded-xl border border-clay/40">
+                        <h4 class="font-semibold text-sm text-espresso">Conversational Tone</h4>
+                        <p class="text-xs text-bark mt-1 leading-relaxed">He writes like he's talking directly to a friend (e.g., "I give Diet Dr Pepper four stars"), making heavy philosophy feel approachable.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: AI CHARACTER & ENTITY CHAT -->
+        <section id="view-chat" class="view-section hidden fade-in">
+            <div class="bg-cream border border-clay/70 rounded-2xl shadow-sm overflow-hidden flex flex-col md:flex-row h-[620px]">
+                
+                <!-- Left Sidebar: Persona Selector -->
+                <div class="w-full md:w-72 bg-sand/70 border-b md:border-b-0 md:border-r border-clay/60 p-4 flex flex-col shrink-0">
+                    <div class="mb-3">
+                        <h3 class="font-serif text-lg font-semibold text-espresso">Who do you want to talk to?</h3>
+                        <p class="text-xs text-bark">Since there are no fictional characters, chat with the author or iconic subjects from the essays.</p>
+                    </div>
+
+                    <div id="persona-list" class="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto pb-2 md:pb-0 flex-1">
+                        <!-- Personas injected by JS -->
+                    </div>
+                </div>
+
+                <!-- Right Main Chat Area -->
+                <div class="flex-1 flex flex-col bg-cream min-w-0">
+                    <!-- Active Chat Header -->
+                    <div class="px-5 py-3.5 border-b border-clay/50 bg-cream flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div id="active-persona-avatar" class="w-9 h-9 rounded-full bg-burgundy text-cream flex items-center justify-center font-serif font-semibold text-sm shrink-0">
+                                JG
+                            </div>
+                            <div>
+                                <h4 id="active-persona-name" class="font-semibold text-sm text-espresso">John Green</h4>
+                                <p id="active-persona-role" class="text-xs text-bark">The Author & Overthinker-in-Chief</p>
+                            </div>
+                        </div>
+                        <button onclick="clearChat()" class="text-xs text-bark hover:text-burgundy flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-sand transition-colors" title="Reset conversation">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Reset</span>
+                        </button>
+                    </div>
+
+                    <!-- Messages Feed -->
+                    <div id="chat-messages" class="flex-1 overflow-y-auto p-5 space-y-4">
+                        <!-- Messages populated by JS -->
+                    </div>
+
+                    <!-- Quick Prompt Chips -->
+                    <div id="prompt-chips" class="px-5 py-2 border-t border-clay/30 bg-sand/30 flex gap-2 overflow-x-auto">
+                        <!-- Chips populated by JS -->
+                    </div>
+
+                    <!-- Input Form -->
+                    <form onsubmit="handleChatSubmit(event)" class="p-3 sm:p-4 border-t border-clay/50 bg-cream flex gap-2">
+                        <input 
+                            type="text" 
+                            id="chat-input" 
+                            placeholder="Ask a question about the book, an essay, or get help with homework..." 
+                            class="flex-1 bg-sand/60 border border-clay/70 rounded-xl px-4 py-2.5 text-sm text-espresso placeholder-bark/60 focus:outline-none focus:border-burgundy focus:bg-cream transition-colors"
+                            autocomplete="off"
+                        >
+                        <button 
+                            type="submit" 
+                            id="send-btn"
+                            class="px-4 py-2.5 bg-burgundy hover:bg-burgundy-dark disabled:opacity-50 text-cream rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5 shrink-0"
+                        >
+                            <span>Send</span>
+                            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Essay Detail Modal -->
+    <div id="essay-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-espresso/50 backdrop-blur-xs">
+        <div class="bg-cream border border-clay rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-xl fade-in relative">
+            <button onclick="closeEssayModal()" class="absolute top-5 right-5 text-bark hover:text-espresso p-1 rounded-lg hover:bg-sand transition-colors">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <div id="modal-stars" class="flex items-center gap-1 text-burgundy mb-2"></div>
+            <h3 id="modal-title" class="font-serif text-2xl font-semibold text-espresso mb-1"></h3>
+            <p id="modal-subtitle" class="text-xs uppercase tracking-wider text-sage-dark font-semibold mb-4"></p>
+            
+            <div class="space-y-4 text-sm text-bark leading-relaxed">
+                <div>
+                    <h4 class="font-semibold text-espresso mb-1">What actually happens in it:</h4>
+                    <p id="modal-summary"></p>
+                </div>
+                <div class="bg-sand/70 p-4 rounded-xl border border-clay/50">
+                    <h4 class="font-semibold text-espresso mb-1 flex items-center gap-1.5">
+                        <i data-lucide="graduation-cap" class="w-4 h-4 text-burgundy"></i> Why ELA Teachers Love It:
+                    </h4>
+                    <p id="modal-takeaway"></p>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <button onclick="askAboutModalEssay()" class="px-4 py-2 bg-burgundy text-cream text-xs font-medium rounded-xl hover:bg-burgundy-dark transition-colors flex items-center gap-1.5">
+                    <i data-lucide="message-square" class="w-3.5 h-3.5"></i> Discuss this essay in Chat
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA STORE ---
+        const essaysData = [
+            {
+                id: 'diet-dr-pepper',
+                title: 'Diet Dr Pepper',
+                rating: 4.0,
+                category: 'high',
+                tag: 'Pop Culture & Nostalgia',
+                shortDesc: 'How a 23-flavor diet soda becomes a symbol of comfort, routine, and creative partnership.',
+                summary: 'Green traces the history of Dr Pepper from a 19th-century Texas drugstore to his own obsessive daily habit of drinking Diet Dr Pepper while writing. It explores how mundane rituals anchor us when life feels chaotic.',
+                takeaway: 'Great example of how Green elevates an ordinary consumer product into a deeply personal symbol of friendship, memory, and coping with anxiety.'
+            },
+            {
+                id: 'youll-never-walk-alone',
+                title: "You'll Never Walk Alone",
+                rating: 5.0,
+                category: 'high',
+                tag: 'Music, Grief & Community',
+                shortDesc: 'The journey of a Broadway showtune becoming a global soccer anthem about collective hope.',
+                summary: 'Starting with the 1945 musical Carousel and moving to Liverpool FC fans singing it in stadiums, Green reflects on a terrifying night when his young son Henry had viral meningitis—and how shared songs remind us we aren’t alone in suffering.',
+                takeaway: 'Emotional centerpiece of the book. Shows how art transforms individual pain into shared human solidarity.'
+            },
+            {
+                id: 'canada-geese',
+                title: 'Canada Geese',
+                rating: 2.0,
+                category: 'low',
+                tag: 'Nature & Human Irony',
+                shortDesc: 'Aggressive, loud, and everywhere—yet their comeback is entirely our fault.',
+                summary: 'Everyone hates getting hissed at by Canada geese in park parking lots. Green reveals they were nearly hunted to extinction in the early 1900s, only to rebound massively because humans built suburban lawns and golf courses—the ultimate goose paradise.',
+                takeaway: 'Illustrates the Anthropocene theme perfectly: even the "wild" pests we complain about are shaped by human landscaping.'
+            },
+            {
+                id: 'halleys-comet',
+                title: "Halley's Comet",
+                rating: 4.5,
+                category: 'high',
+                tag: 'Time, Awe & Mortality',
+                shortDesc: 'A celestial snowball that visits once every 75 years—measuring the length of a human life.',
+                summary: 'Green explores how ancient civilizations feared comets as bad omens until Edmond Halley used math to prove it orbits on a predictable schedule. Green saw it as a kid in 1986 and wonders if he’ll live to see it return in 2061.',
+                takeaway: 'Connects cosmic scale with personal mortality—highlighting the theme of valuing our brief time on Earth.'
+            },
+            {
+                id: 'scratch-n-sniff',
+                title: "Scratch 'n' Sniff Stickers",
+                rating: 4.0,
+                category: 'high',
+                tag: 'Memory & Perception',
+                shortDesc: 'Micro-encapsulated scents from the 1980s and how smell unlocks forgotten memories.',
+                summary: 'From fake grape to pizza-scented stickers, Green dives into the chemistry of micro-encapsulation and how our sense of smell is wired straight to the emotional center of the brain.',
+                takeaway: 'Demonstrates Green’s signature move: blending weird science trivia with reflections on childhood and memory.'
+            },
+            {
+                id: 'staphylococcus-aureus',
+                title: 'Staphylococcus Aureus',
+                rating: 1.0,
+                category: 'low',
+                tag: 'Medicine & Vulnerability',
+                shortDesc: 'A microscopic bacterium that nearly killed him—and taught him how fragile human control is.',
+                summary: 'After a severe staph infection lands him in the hospital, Green reflects on the evolutionary arms race between antibiotics and superbugs, realizing how thin the line is between health and catastrophe.',
+                takeaway: 'Challenges the illusion of human dominance in the Anthropocene—microscopic life still holds immense power over us.'
+            },
+            {
+                id: 'sunsets',
+                title: 'Sunsets',
+                rating: 5.0,
+                category: 'high',
+                tag: 'Beauty & Paying Attention',
+                shortDesc: 'Why watching the sun go down never gets old, even though it happens every single day.',
+                summary: 'Green admits sunsets are a cliché, yet argues that clichés become clichés because they’re true. Watching light scatter through the atmosphere is an effortless way to experience awe.',
+                takeaway: 'Core thesis of the book: resisting cynicism and allowing yourself to love simple, everyday beauty.'
+            },
+            {
+                id: 'the-internet',
+                title: 'The Internet',
+                rating: 3.0,
+                category: 'low',
+                tag: 'Connection vs. Chaos',
+                shortDesc: 'A miraculous library of human knowledge that also weaponizes outrage and anxiety.',
+                summary: 'Having built his career online, Green examines the paradox of the internet: it connects isolated people across the globe while simultaneously flattening complex thoughts into star ratings and rage-bait.',
+                takeaway: 'Explains the entire premise of the book’s 5-star rating structure.'
+            }
+        ];
+
+        const smartComments = [
+            {
+                text: "What’s cool about Green’s use of the 5-star rating system is how it highlights the absurdity of trying to quantify deeply emotional human experiences—like grief or wonder—using a metric designed for consumer products.",
+                tag: "Works for: Structure & Irony"
+            },
+            {
+                text: "I noticed Green always starts with an objective, almost Wikipedia-style history of a random object, and then pivots into a really personal story. That shift makes the big philosophical themes feel earned instead of preachy.",
+                tag: "Works for: Author's Style & Tone"
+            },
+            {
+                text: "The whole idea of the 'Anthropocene' in this book is super paradoxical—humans are powerful enough to reshape the planet's climate, yet individually we're still totally vulnerable to random illnesses or heartbreak.",
+                tag: "Works for: Core Themes"
+            },
+            {
+                text: "For Green, 'paying attention' isn't just being observant—it's almost an act of hope. By caring deeply about small things like Diet Dr Pepper or sunsets, he pushes back against cynicism.",
+                tag: "Works for: Hope vs. Cynicism"
+            }
+        ];
+
+        // Personas for AI Chat (Since it's non-fiction, we include the Author + iconic subjects from the book!)
+        const personas = [
+            {
+                id: 'john',
+                name: 'John Green',
+                initials: 'JG',
+                role: 'The Author & Overthinker',
+                color: 'bg-burgundy text-cream',
+                greeting: "Hey! I'm John. Look, I completely get it if you're dreading reading a book for ELA class. Ask me anything about why I wrote these essays, what's going on beneath the surface, or how to survive your assignment—and I'll give you the real, unvarnished answer.",
+                systemPrompt: "You are John Green, author of 'The Anthropocene Reviewed'. Speak in your authentic voice: warm, slightly self-deprecating, intellectually curious, empathetic, and honest about anxiety/OCD, without being pretentious. The user is a student who dislikes ELA/reading and wants clear, engaging explanations of your book's essays, themes, and structure. Keep responses concise (2-3 short paragraphs max), conversational, and super helpful for understanding the text. Occasionally end with a playful 5-star rating of something relevant.",
+                chips: [
+                    "Why did you use a 5-star scale?",
+                    "What's the main point of the whole book?",
+                    "Help me find a thesis for an essay",
+                    "Why do you talk about Diet Dr Pepper so much?"
+                ]
+            },
+            {
+                id: 'goose',
+                name: 'A Canada Goose',
+                initials: 'CG',
+                role: '2-Star Rated Park Menace',
+                color: 'bg-sage-dark text-cream',
+                greeting: "*HONK.* Oh, look, another human. John Green gave my entire species TWO STARS in his book. Two! Do you have any idea how much work it takes to terrorize suburban joggers? Ask me anything about my essay—before I hiss at you.",
+                systemPrompt: "You are a sassy, dramatic Canada Goose featured in John Green's essay 'Canada Geese' from 'The Anthropocene Reviewed'. You are slightly offended that John gave you 2 stars, though you secretly respect that he pointed out how humans nearly hunted you to extinction and then accidentally created your paradise by building manicured lawns and golf courses. Keep your tone witty, slightly aggressive (*HONK*), yet genuinely informative about the essay's themes and facts so the student learns the material effortlessly. Keep responses concise.",
+                chips: [
+                    "Why did John only give you 2 stars?",
+                    "How is your comeback humans' fault?",
+                    "What's the deeper meaning of your essay?"
+                ]
+            },
+            {
+                id: 'halley',
+                name: "Halley's Comet",
+                initials: 'HC',
+                role: '4.5-Star Cosmic Traveler',
+                color: 'bg-espresso text-cream',
+                greeting: "Greetings from the outer solar system. I swing by Earth once every 75 years or so—just enough to bookend a single human lifetime. John Green gave me 4.5 stars. Curious what I represent in the book?",
+                systemPrompt: "You are Halley's Comet, subject of a 4.5-star essay in John Green's 'The Anthropocene Reviewed'. Speak with a calm, cosmic, poetic yet accessible perspective. Explain how humans used to fear you as a bad omen until Edmond Halley used math to predict your orbit, and how John Green uses your 75-year cycle to reflect on human mortality, wonder, and his hope to see you again in 2061. Help the student understand the essay clearly in 2-3 short paragraphs.",
+                chips: [
+                    "Why do you symbolize a human lifespan?",
+                    "How did Edmond Halley change how people saw you?",
+                    "Why did you get 4.5 stars instead of 5?"
+                ]
+            },
+            {
+                id: 'tutor',
+                name: 'ELA Study Buddy',
+                initials: 'AI',
+                role: 'Zero-Fluff Homework Helper',
+                color: 'bg-bark text-cream',
+                greeting: "Yo! Let's get you through this ELA unit as painlessly as possible. Tell me what essay you're assigned or paste a prompt from your teacher, and I'll break it down into plain English.",
+                systemPrompt: "You are a chill, super-sharp ELA tutor helping a high school student who hates reading understand John Green's 'The Anthropocene Reviewed'. Avoid academic jargon; translate everything into clear, relatable language. Give bullet points, strong quote ideas, and thesis structures when asked. Keep responses concise and practical.",
+                chips: [
+                    "Give me 3 easy essay topics",
+                    "Explain 'The Anthropocene' like I'm 12",
+                    "Quiz me with 1 quick question"
+                ]
+            }
+        ];
+
+        let currentPersona = personas[0];
+        let chatHistories = {};
+        personas.forEach(p => {
+            chatHistories[p.id] = [{ role: 'model', text: p.greeting }];
+        });
+        let currentModalEssay = null;
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderEssays('all');
+            renderPersonas();
+            selectPersona('john');
+        });
+
+        // --- NAVIGATION TABS ---
+        function switchTab(tabId) {
+            // Update buttons
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.classList.remove('border-burgundy', 'text-burgundy');
+                btn.classList.add('border-transparent', 'text-bark');
+            });
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            activeBtn.classList.remove('border-transparent', 'text-bark');
+            activeBtn.classList.add('border-burgundy', 'text-burgundy');
+
+            // Update views
+            document.querySelectorAll('.view-section').forEach(sec => {
+                sec.classList.add('hidden');
+            });
+            const activeView = document.getElementById(`view-${tabId}`);
+            activeView.classList.remove('hidden');
+            // Re-trigger animation
+            activeView.classList.remove('fade-in');
+            void activeView.offsetWidth;
+            activeView.classList.add('fade-in');
+        }
+
+        // --- TL;DR SMART COMMENT GENERATOR ---
+        let commentIdx = 0;
+        function generateSmartComment() {
+            commentIdx = (commentIdx + 1) % smartComments.length;
+            const item = smartComments[commentIdx];
+            const textEl = document.getElementById('smart-comment-text');
+            const tagEl = document.getElementById('smart-comment-tag');
+            
+            textEl.style.opacity = 0;
+            setTimeout(() => {
+                textEl.textContent = `"${item.text}"`;
+                tagEl.textContent = item.tag;
+                textEl.style.opacity = 1;
+            }, 150);
+            document.getElementById('copy-label').textContent = 'Copy quote';
+        }
+
+        function copySmartComment() {
+            const text = document.getElementById('smart-comment-text').textContent;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            
+            document.getElementById('copy-label').textContent = 'Copied!';
+            setTimeout(() => {
+                document.getElementById('copy-label').textContent = 'Copy quote';
+            }, 2000);
+        }
+
+        // Copy the entire HTML document so the user can paste it straight into GitHub
+        function copyFullSourceCode() {
+            const fullHTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = fullHTML;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            const btn = document.getElementById('copy-source-btn');
+            const label = document.getElementById('copy-source-label');
+            btn.classList.remove('bg-burgundy', 'hover:bg-burgundy-dark');
+            btn.classList.add('bg-sage-dark');
+            label.textContent = 'Copied for GitHub! ✨';
+
+            setTimeout(() => {
+                btn.classList.remove('bg-sage-dark');
+                btn.classList.add('bg-burgundy', 'hover:bg-burgundy-dark');
+                label.textContent = 'Copy Code';
+            }, 2500);
+        }
+
+        // --- ESSAYS EXPLORER ---
+        function renderStarsHTML(rating) {
+            let html = '';
+            const fullStars = Math.floor(rating);
+            const hasHalf = rating % 1 !== 0;
+            for (let i = 0; i < 5; i++) {
+                if (i < fullStars) {
+                    html += `<i data-lucide="star" class="w-3.5 h-3.5 fill-burgundy text-burgundy"></i>`;
+                } else if (i === fullStars && hasHalf) {
+                    html += `<i data-lucide="star-half" class="w-3.5 h-3.5 fill-burgundy text-burgundy"></i>`;
+                } else {
+                    html += `<i data-lucide="star" class="w-3.5 h-3.5 text-clay"></i>`;
+                }
+            }
+            html += `<span class="ml-1.5 text-xs font-semibold text-espresso">${rating.toFixed(1)}</span>`;
+            return html;
+        }
+
+        function filterEssays(filter) {
+            document.querySelectorAll('.essay-filter').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.classList.remove('bg-sand', 'text-bark');
+                    btn.classList.add('bg-espresso', 'text-cream');
+                } else {
+                    btn.classList.remove('bg-espresso', 'text-cream');
+                    btn.classList.add('bg-sand', 'text-bark');
+                }
+            });
+            renderEssays(filter);
+        }
+
+        function renderEssays(filter) {
+            const grid = document.getElementById('essays-grid');
+            const filtered = filter === 'all' 
+                ? essaysData 
+                : essaysData.filter(e => e.category === filter);
+
+            grid.innerHTML = filtered.map(essay => `
+                <div onclick="openEssayModal('${essay.id}')" class="group bg-cream border border-clay/70 hover:border-burgundy rounded-2xl p-5 cursor-pointer transition-all shadow-xs hover:shadow-md flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <span class="text-[11px] font-medium uppercase tracking-wider text-sage-dark bg-sage-light px-2.5 py-0.5 rounded-full">
+                                ${essay.tag}
+                            </span>
+                            <div class="flex items-center">
+                                ${renderStarsHTML(essay.rating)}
+                            </div>
+                        </div>
+                        <h3 class="font-serif text-xl font-semibold text-espresso group-hover:text-burgundy transition-colors mb-2">
+                            ${essay.title}
+                        </h3>
+                        <p class="text-sm text-bark leading-relaxed">
+                            ${essay.shortDesc}
+                        </p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-clay/30 flex items-center justify-between text-xs font-medium text-burgundy">
+                        <span>Read breakdown</span>
+                        <i data-lucide="arrow-up-right" class="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"></i>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function openEssayModal(id) {
+            const essay = essaysData.find(e => e.id === id);
+            if (!essay) return;
+            currentModalEssay = essay;
+
+            document.getElementById('modal-stars').innerHTML = renderStarsHTML(essay.rating);
+            document.getElementById('modal-title').textContent = essay.title;
+            document.getElementById('modal-subtitle').textContent = essay.tag;
+            document.getElementById('modal-summary').textContent = essay.summary;
+            document.getElementById('modal-takeaway').textContent = essay.takeaway;
+
+            const modal = document.getElementById('essay-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeEssayModal() {
+            const modal = document.getElementById('essay-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function askAboutModalEssay() {
+            if (!currentModalEssay) return;
+            const essayTitle = currentModalEssay.title;
+            closeEssayModal();
+            switchTab('chat');
+            selectPersona('john');
+            const input = document.getElementById('chat-input');
+            input.value = `Can you explain the deeper meaning behind your "${essayTitle}" essay?`;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        // --- AI CHARACTER CHAT ---
+        function renderPersonas() {
+            const list = document.getElementById('persona-list');
+            list.innerHTML = personas.map(p => `
+                <button onclick="selectPersona('${p.id}')" id="persona-btn-${p.id}" class="persona-btn flex items-center gap-3 p-2.5 rounded-xl text-left transition-all shrink-0 md:shrink border border-transparent hover:bg-cream/80">
+                    <div class="w-9 h-9 rounded-full ${p.color} flex items-center justify-center font-serif font-semibold text-xs shrink-0 shadow-xs">
+                        ${p.initials}
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-espresso truncate">${p.name}</div>
+                        <div class="text-[11px] text-bark truncate">${p.role}</div>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        function selectPersona(id) {
+            currentPersona = personas.find(p => p.id === id);
+            
+            // Highlight active persona button
+            document.querySelectorAll('.persona-btn').forEach(btn => {
+                btn.classList.remove('bg-cream', 'border-clay', 'shadow-xs');
+            });
+            const activeBtn = document.getElementById(`persona-btn-${id}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-cream', 'border-clay', 'shadow-xs');
+            }
+
+            // Update Chat Header
+            const avatar = document.getElementById('active-persona-avatar');
+            avatar.className = `w-9 h-9 rounded-full ${currentPersona.color} flex items-center justify-center font-serif font-semibold text-sm shrink-0`;
+            avatar.textContent = currentPersona.initials;
+            document.getElementById('active-persona-name').textContent = currentPersona.name;
+            document.getElementById('active-persona-role').textContent = currentPersona.role;
+
+            // Update Prompt Chips
+            const chipsContainer = document.getElementById('prompt-chips');
+            chipsContainer.innerHTML = currentPersona.chips.map(chip => `
+                <button type="button" onclick="useChip('${chip.replace(/'/g, "\\'")}')" class="px-3 py-1 bg-cream hover:bg-sage-light text-bark hover:text-sage-dark border border-clay/60 rounded-full text-xs whitespace-nowrap transition-colors">
+                    ${chip}
+                </button>
+            `).join('');
+
+            renderMessages();
+        }
+
+        function useChip(text) {
+            const input = document.getElementById('chat-input');
+            input.value = text;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        function clearChat() {
+            chatHistories[currentPersona.id] = [{ role: 'model', text: currentPersona.greeting }];
+            renderMessages();
+        }
+
+        function renderMessages() {
+            const container = document.getElementById('chat-messages');
+            const history = chatHistories[currentPersona.id];
+
+            container.innerHTML = history.map(msg => {
+                const isUser = msg.role === 'user';
+                if (isUser) {
+                    return `
+                        <div class="flex justify-end fade-in">
+                            <div class="max-w-[82%] bg-burgundy text-cream px-4 py-3 rounded-2xl rounded-br-xs text-sm leading-relaxed shadow-xs">
+                                ${escapeHTML(msg.text)}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <div class="flex items-start gap-2.5 fade-in">
+                            <div class="w-7 h-7 rounded-full ${currentPersona.color} flex items-center justify-center font-serif font-semibold text-[11px] shrink-0 mt-1">
+                                ${currentPersona.initials}
+                            </div>
+                            <div class="max-w-[82%] bg-sand/80 border border-clay/50 text-espresso px-4 py-3 rounded-2xl rounded-bl-xs text-sm leading-relaxed space-y-2">
+                                ${formatModelText(msg.text)}
+                            </div>
+                        </div>
+                    `;
+                }
+            }).join('');
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendTypingIndicator() {
+            const container = document.getElementById('chat-messages');
+            const indicator = document.createElement('div');
+            indicator.id = 'typing-indicator';
+            indicator.className = 'flex items-start gap-2.5 fade-in';
+            indicator.innerHTML = `
+                <div class="w-7 h-7 rounded-full ${currentPersona.color} flex items-center justify-center font-serif font-semibold text-[11px] shrink-0 mt-1">
+                    ${currentPersona.initials}
+                </div>
+                <div class="bg-sand/80 border border-clay/50 px-4 py-3.5 rounded-2xl rounded-bl-xs flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 bg-bark rounded-full typing-dot"></span>
+                    <span class="w-1.5 h-1.5 bg-bark rounded-full typing-dot"></span>
+                    <span class="w-1.5 h-1.5 bg-bark rounded-full typing-dot"></span>
+                </div>
+            `;
+            container.appendChild(indicator);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('typing-indicator');
+            if (el) el.remove();
+        }
+
+        async function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const sendBtn = document.getElementById('send-btn');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const activeId = currentPersona.id;
+            const personaSnapshot = currentPersona;
+
+            // Add user message
+            chatHistories[activeId].push({ role: 'user', text });
+            input.value = '';
+            input.disabled = true;
+            sendBtn.disabled = true;
+            renderMessages();
+            appendTypingIndicator();
+
+            try {
+                const reply = await fetchGeminiReply(personaSnapshot, chatHistories[activeId]);
+                removeTypingIndicator();
+                chatHistories[activeId].push({ role: 'model', text: reply });
+                if (currentPersona.id === activeId) {
+                    renderMessages();
+                }
+            } catch (err) {
+                removeTypingIndicator();
+                chatHistories[activeId].push({ 
+                    role: 'model', 
+                    text: "Hmm, my connection to the Anthropocene glitched for a second. Try asking that again!" 
+                });
+                if (currentPersona.id === activeId) {
+                    renderMessages();
+                }
+            } finally {
+                input.disabled = false;
+                sendBtn.disabled = false;
+                input.focus();
+            }
+        }
+
+        // --- GEMINI API INTEGRATION WITH EXPONENTIAL BACKOFF ---
+        async function fetchGeminiReply(persona, history) {
+            const apiKey = ""; // Runtime-provided API key
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            // Format conversation history for Gemini
+            const contents = history.map(msg => ({
+                role: msg.role === 'user' ? 'user' : 'model',
+                parts: [{ text: msg.text }]
+            }));
+
+            const payload = {
+                contents: contents,
+                systemInstruction: {
+                    parts: [{ text: persona.systemPrompt }]
+                }
+            };
+
+            const delays = [1000, 2000, 4000, 8000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const responseText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (responseText) {
+                        return responseText;
+                    }
+                    throw new Error('Empty response');
+                } catch (error) {
+                    if (attempt === delays.length) {
+                        throw error;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+                }
+            }
+        }
+
+        // --- UTILITY HELPERS ---
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function formatModelText(text) {
+            // Simple safe formatting for bold (**text**), italics (*text*), and paragraphs
+            let safe = escapeHTML(text);
+            safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-espresso">$1</strong>');
+            safe = safe.replace(/\*(.*?)\*/g, '<em class="italic">$1</em>');
+            return safe.split('\n\n').map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+        }
+    </script>
+</body>
+</html>
