@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hair We Go - Black-Owned Salon & Boutique Game</title>
+    <style>
+        /* Clean, modern, minimal layout with your custom color palette */
+        :root {
+            --burgundy: #5E1928;
+            --burgundy-dark: #3D0E18;
+            --sage-green: #8FA893;
+            --sage-light: #C4D4C6;
+            --brown-dark: #3B2314;
+            --brown-med: #6F452B;
+            --brown-light: #A67B5B;
+            --gold: #D4AF37;
+            --cream: #FAF5F0;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--burgundy-dark);
+            color: var(--cream);
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 95vw;
+            max-width: 900px;
+            aspect-ratio: 16 / 10;
+            background-color: var(--cream);
+            border: 6px solid var(--gold);
+            border-radius: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+
+        /* Chat & Action Bar overlaid cleanly at the bottom of the salon */
+        #controls-overlay {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 92%;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            background: rgba(59, 35, 20, 0.92);
+            padding: 8px 12px;
+            border: 3px solid var(--gold);
+            border-radius: 10px;
+            z-index: 10;
+        }
+
+        #chat-input {
+            flex: 1;
+            background: var(--cream);
+            border: 2px solid var(--sage-green);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: 14px;
+            color: var(--brown-dark);
+            outline: none;
+        }
+
+        #chat-input::placeholder {
+            color: var(--brown-light);
+        }
+
+        .action-btn {
+            background-color: var(--burgundy);
+            color: var(--cream);
+            border: 2px solid var(--gold);
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+            white-space: nowrap;
+        }
+
+        .action-btn:hover {
+            background-color: var(--sage-green);
+            color: var(--brown-dark);
+        }
+
+        .action-btn:active {
+            transform: scale(0.96);
+        }
+
+        #finish-btn {
+            background-color: var(--gold);
+            color: var(--brown-dark);
+        }
+
+        #finish-btn:hover {
+            background-color: #ebd073;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <canvas id="salonCanvas"></canvas>
+
+        <!-- Interactive Chat & Finish Controls -->
+        <div id="controls-overlay" style="display: none;">
+            <input type="text" id="chat-input" placeholder="Type back to hype her up (e.g., 'Slay!', 'Looking good!')..." maxlength="45" />
+            <button class="action-btn" id="send-chat-btn">Say It</button>
+            <button class="action-btn" id="finish-btn">Done! [ENTER]</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * TWEAKABLE GAME SETTINGS (Adjust these numbers to change game feel!)
+         * ============================================================================
+         */
+        const GAME_CONFIG = {
+            PATIENCE_DRAIN_SPEED: 3.0,      // How fast the customer's patience bar drops per second
+            BOUNCE_GRAVITY: 0.45,           // Gravity for cute pixelated character bounce animations
+            BOUNCE_JUMP_FORCE: -5.5,        // Upward jump velocity when a customer gets hyped or styled
+            NEXT_CUSTOMER_SPAWN_DELAY: 1.2, // Seconds before the next waiting customer walks to the chair
+            CHAT_PATIENCE_BOOST: 14,        // Extra patience gained when you type a nice reply to her
+            TARGET_STARS_TO_WIN: 5,         // Total stars needed to win the game
+            STARTING_LIVES: 3               // Number of mistakes/timeouts allowed before Game Over
+        };
+
+        /**
+         * ============================================================================
+         * COLOR PALETTE & THEME DEFINITIONS
+         * ============================================================================
+         */
+        const COLORS = {
+            burgundy: '#5E1928',
+            burgundyDark: '#3D0E18',
+            sageGreen: '#8FA893',
+            sageLight: '#C4D4C6',
+            brownDark: '#3B2314',
+            brownMed: '#6F452B',
+            brownLight: '#A67B5B',
+            gold: '#D4AF37',
+            goldLight: '#F4DF92',
+            cream: '#FAF5F0',
+            skinTones: ['#5C3317', '#8D5524', '#3D1E0D', '#A06235', '#703E1C'],
+            lipColors: ['#8B1E3F', '#B5485D', '#5E1928', '#C87D55']
+        };
+
+        // Customer Themes: Stage 1 (Hair Products) + Stage 2 (Boutique Outfit Aesthetic)
+        const THEMES = [
+            {
+                name: "Baddie Silk Press",
+                quote: "I need a bone-straight Silk Press with laid edges!",
+                required: ['silk_press', 'heat_spray', 'edge_brush'],
+                hairStyle: 'silk_press',
+                outfitAesthetic: "90s Streetwear",
+                outfitQuote: "Hair is laid! Now style me in 90s Streetwear!",
+                requiredOutfit: ['crop_hoodie', 'baggy_cargo', 'gold_sneakers', 'gold_chain']
+            },
+            {
+                name: "Goddess Box Braids",
+                quote: "Give me waist-length Box Braids & gold cuffs!",
+                required: ['braid_gel', 'rat_tail', 'gold_cuffs'],
+                hairStyle: 'box_braids',
+                outfitAesthetic: "Clean Girl Luxe",
+                outfitQuote: "Braids ate! Now give me Clean Girl Luxe vibes!",
+                requiredOutfit: ['sage_blazer', 'cream_trousers', 'strappy_heels', 'gold_bangles']
+            },
+            {
+                name: "Wash Day Afro Puff",
+                quote: "Hydrate my natural curls for a big Puff!",
+                required: ['curl_butter', 'afro_pick', 'gold_hoops'],
+                hairStyle: 'afro_puff',
+                outfitAesthetic: "Earthy Boho Queen",
+                outfitQuote: "Love the puff! Now dress me Earthy Boho!",
+                requiredOutfit: ['off_shoulder', 'maxi_skirt', 'platform_boots', 'sun_shades']
+            },
+            {
+                name: "90s Sleek Bun",
+                quote: "Snatch me into a sleek 90s Bun with swoops!",
+                required: ['edge_brush', 'braid_gel', 'gold_hoops'],
+                hairStyle: 'sleek_bun',
+                outfitAesthetic: "Y2K Glam",
+                outfitQuote: "Bun is snatched! Now give me Y2K Glam!",
+                requiredOutfit: ['corset_top', 'mini_skirt', 'strappy_heels', 'mini_purse']
+            },
+            {
+                name: "Royal Twist Out",
+                quote: "Moisture & definition for my Twist Out!",
+                required: ['curl_butter', 'hair_oil', 'gold_cuffs'],
+                hairStyle: 'twist_out',
+                outfitAesthetic: "Cozy Athleisure",
+                outfitQuote: "Curls popping! Now put me in Cozy Athleisure!",
+                requiredOutfit: ['crop_hoodie', 'biker_shorts', 'gold_sneakers', 'sun_shades']
+            },
+            {
+                name: "Silk Press & Curls",
+                quote: "Give me bouncy barrel curls with gold hoops!",
+                required: ['curling_wand', 'heat_spray', 'gold_hoops'],
+                hairStyle: 'bouncy_curls',
+                outfitAesthetic: "Date Night Chic",
+                outfitQuote: "Curls are bouncy! Now style me Date Night Chic!",
+                requiredOutfit: ['satin_dress', 'strappy_heels', 'gold_chain', 'gold_bangles']
+            }
+        ];
+
+        // Stage 1: 12 Hair Salon Products
+        const PRODUCTS = [
+            { id: 'silk_press', name: 'Silk Flat Iron', icon: 'iron', desc: 'Bone-straight press' },
+            { id: 'curling_wand', name: 'Curl Wand', icon: 'wand', desc: 'Bouncy barrel curls' },
+            { id: 'braid_gel', name: 'Braiding Gel', icon: 'jar', desc: 'Neat parts & hold' },
+            { id: 'rat_tail', name: 'Rat-Tail Comb', icon: 'comb', desc: 'Crisp braid parts' },
+            { id: 'curl_butter', name: 'Shea Butter', icon: 'butter', desc: 'Deep curl moisture' },
+            { id: 'edge_brush', name: 'Edge Brush', icon: 'brush', desc: 'Swoop baby hairs' },
+            { id: 'afro_pick', name: 'Afro Pick', icon: 'pick', desc: 'Max volume puff' },
+            { id: 'heat_spray', name: 'Heat Shield', icon: 'spray', desc: 'Silky shine mist' },
+            { id: 'hair_oil', name: 'Argan Oil', icon: 'oil', desc: 'Frizz-free gloss' },
+            { id: 'gold_cuffs', name: 'Gold Cuffs', icon: 'cuffs', desc: 'Braid & twist bling' },
+            { id: 'gold_hoops', name: 'Bamboo Hoops', icon: 'hoops', desc: 'Classic baddie hoops' },
+            { id: 'bonnet', name: 'Satin Bonnet', icon: 'bonnet', desc: 'Overnight wrap' }
+        ];
+
+        // Stage 2: 17 Boutique Wardrobe Items (Shirts, Skirts, Pants, Shoes & Gold Jewelry)
+        const CLOTHING_ITEMS = [
+            { id: 'crop_hoodie', name: 'Crop Hoodie', icon: 'hoodie', desc: '90s / Cozy Top' },
+            { id: 'sage_blazer', name: 'Sage Blazer', icon: 'blazer', desc: 'Clean Luxe Top' },
+            { id: 'corset_top', name: 'Burgundy Corset', icon: 'corset', desc: 'Y2K Glam Top' },
+            { id: 'satin_dress', name: 'Gold Satin Dress', icon: 'dress', desc: 'Date Night Fit' },
+            { id: 'off_shoulder', name: 'Boho Knit Top', icon: 'boho_top', desc: 'Earthy Boho Top' },
+            { id: 'baggy_cargo', name: 'Baggy Cargos', icon: 'cargos', desc: '90s Pants' },
+            { id: 'cream_trousers', name: 'Cream Trousers', icon: 'trousers', desc: 'Luxe Pants' },
+            { id: 'biker_shorts', name: 'Biker Shorts', icon: 'shorts', desc: 'Cozy Bottoms' },
+            { id: 'maxi_skirt', name: 'Flowy Maxi Skirt', icon: 'maxi', desc: 'Boho Skirt' },
+            { id: 'mini_skirt', name: 'Pleated Mini', icon: 'mini', desc: 'Y2K Skirt' },
+            { id: 'strappy_heels', name: 'Gold Heels', icon: 'heels', desc: 'Glam Shoes' },
+            { id: 'gold_sneakers', name: 'Cream Kicks', icon: 'sneakers', desc: 'Street Shoes' },
+            { id: 'platform_boots', name: 'Brown Boots', icon: 'boots', desc: 'Boho Shoes' },
+            { id: 'gold_chain', name: 'Layered Chains', icon: 'chain', desc: 'Gold Necklace' },
+            { id: 'gold_bangles', name: 'Gold Bangles', icon: 'bangles', desc: 'Gold Jewelry' },
+            { id: 'mini_purse', name: 'Gold Mini Bag', icon: 'purse', desc: 'Y2K Purse' },
+            { id: 'sun_shades', name: 'Retro Shades', icon: 'shades', desc: 'Baddie Shades' }
+        ];
+
+        /**
+         * ============================================================================
+         * AUDIO SYNTHESIZER (No external audio files - pure Web Audio API!)
+         * ============================================================================
+         */
+        const AudioFX = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) this.ctx = new AudioContext();
+                }
+            },
+            playTone(freq, type, duration, vol = 0.1) {
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {
+                    // Ignore audio errors if blocked before user gesture
+                }
+            },
+            click() { this.playTone(520, 'square', 0.08, 0.07); },
+            chat() { this.playTone(680, 'triangle', 0.12, 0.08); },
+            winStar() {
+                this.playTone(523.25, 'triangle', 0.12, 0.12);
+                setTimeout(() => this.playTone(659.25, 'triangle', 0.12, 0.12), 100);
+                setTimeout(() => this.playTone(783.99, 'triangle', 0.25, 0.14), 200);
+            },
+            loseLife() {
+                this.playTone(220, 'sawtooth', 0.18, 0.1);
+                setTimeout(() => this.playTone(165, 'sawtooth', 0.28, 0.1), 150);
+            }
+        };
+
+        /**
+         * ============================================================================
+         * CANVAS & GAME STATE SETUP
+         * ============================================================================
+         */
+        const canvas = document.getElementById('salonCanvas');
+        const ctx = canvas.getContext('2d');
+        const controlsOverlay = document.getElementById('controls-overlay');
+        const chatInput = document.getElementById('chat-input');
+        const sendChatBtn = document.getElementById('send-chat-btn');
+        const finishBtn = document.getElementById('finish-btn');
+
+        // Logical virtual resolution for crisp pixel art scaling
+        const V_WIDTH = 900;
+        const V_HEIGHT = 562;
+
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.scale((rect.width * dpr) / V_WIDTH, (rect.height * dpr) / V_HEIGHT);
+            ctx.imageSmoothingEnabled = false;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Game State Variables
+        let gameState = 'START'; // 'START', 'PLAYING', 'TRANSITION', 'VICTORY', 'GAMEOVER'
+        let stylingStage = 'HAIR'; // 'HAIR' (Stage 1) -> 'OUTFIT' (Stage 2)
+        let stars = 0;
+        let lives = GAME_CONFIG.STARTING_LIVES;
+        let currentCustomer = null;
+        let waitingQueue = [];
+        let selectedProducts = new Set();
+        let selectedClothes = new Set();
+        let productHitboxes = [];
+        let actionButtons = [];
+        let particles = [];
+        let chatBubbles = [];
+        let feedbackBanner = null;
+        let transitionTimer = 0;
+        let themeCounter = 0;
+        let lastTime = 0;
+
+        /**
+         * ============================================================================
+         * CUSTOMER & GAMEPLAY LOGIC
+         * ============================================================================
+         */
+        function createCustomer(themeIndex) {
+            const theme = THEMES[themeIndex % THEMES.length];
+            const skin = COLORS.skinTones[Math.floor(Math.random() * COLORS.skinTones.length)];
+            const lip = COLORS.lipColors[Math.floor(Math.random() * COLORS.lipColors.length)];
+            return {
+                theme: theme,
+                skinColor: skin,
+                lipColor: lip,
+                patience: 100,
+                currentHair: 'starter_fro',
+                hasHoops: false,
+                hasCuffs: false,
+                hasEdges: false,
+                hasBonnet: false,
+                topStyle: 'salon_cape',
+                bottomStyle: 'none',
+                shoeStyle: 'none',
+                hasChain: false,
+                hasBangles: false,
+                hasShades: false,
+                hasBag: null,
+                yOffset: 0,
+                vy: 0,
+                mood: 'happy'
+            };
+        }
+
+        function initGame() {
+            stars = 0;
+            lives = GAME_CONFIG.STARTING_LIVES;
+            stylingStage = 'HAIR';
+            selectedProducts.clear();
+            selectedClothes.clear();
+            particles = [];
+            chatBubbles = [];
+            feedbackBanner = null;
+
+            const shuffledIndices = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+            currentCustomer = createCustomer(shuffledIndices[0]);
+            waitingQueue = [
+                createCustomer(shuffledIndices[1]),
+                createCustomer(shuffledIndices[2])
+            ];
+            themeCounter = 3;
+
+            gameState = 'PLAYING';
+            controlsOverlay.style.display = 'flex';
+            chatInput.value = '';
+            chatInput.focus();
+            triggerCustomerBounce();
+        }
+
+        function returnToHome() {
+            AudioFX.click();
+            gameState = 'START';
+            controlsOverlay.style.display = 'none';
+            particles = [];
+            chatBubbles = [];
+            feedbackBanner = null;
+        }
+
+        function spawnNextCustomer() {
+            selectedProducts.clear();
+            selectedClothes.clear();
+            stylingStage = 'HAIR';
+            currentCustomer = waitingQueue.shift();
+            waitingQueue.push(createCustomer(themeCounter++));
+            gameState = 'PLAYING';
+            triggerCustomerBounce();
+        }
+
+        function triggerCustomerBounce() {
+            if (currentCustomer) {
+                currentCustomer.vy = GAME_CONFIG.BOUNCE_JUMP_FORCE;
+            }
+        }
+
+        function spawnSparkles(x, y, count = 12) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x + (Math.random() - 0.5) * 60,
+                    y: y + (Math.random() - 0.5) * 60,
+                    vx: (Math.random() - 0.5) * 3,
+                    vy: -Math.random() * 3 - 1,
+                    size: Math.random() > 0.5 ? 6 : 4,
+                    color: Math.random() > 0.4 ? COLORS.gold : COLORS.sageLight,
+                    life: 1.0
+                });
+            }
+        }
+
+        function toggleProduct(itemId) {
+            if (gameState !== 'PLAYING' || !currentCustomer) return;
+            AudioFX.click();
+
+            if (stylingStage === 'HAIR') {
+                if (selectedProducts.has(itemId)) {
+                    selectedProducts.delete(itemId);
+                } else {
+                    selectedProducts.add(itemId);
+                }
+
+                currentCustomer.hasHoops = selectedProducts.has('gold_hoops');
+                currentCustomer.hasCuffs = selectedProducts.has('gold_cuffs');
+                currentCustomer.hasEdges = selectedProducts.has('edge_brush');
+                currentCustomer.hasBonnet = selectedProducts.has('bonnet');
+
+                if (selectedProducts.has('silk_press')) currentCustomer.currentHair = 'silk_press';
+                else if (selectedProducts.has('curling_wand')) currentCustomer.currentHair = 'bouncy_curls';
+                else if (selectedProducts.has('rat_tail') && selectedProducts.has('braid_gel')) currentCustomer.currentHair = 'box_braids';
+                else if (selectedProducts.has('afro_pick')) currentCustomer.currentHair = 'afro_puff';
+                else if (selectedProducts.has('edge_brush') && selectedProducts.has('braid_gel')) currentCustomer.currentHair = 'sleek_bun';
+                else if (selectedProducts.has('curl_butter') && selectedProducts.has('hair_oil')) currentCustomer.currentHair = 'twist_out';
+                else if (selectedProducts.size === 0) currentCustomer.currentHair = 'starter_fro';
+            } else if (stylingStage === 'OUTFIT') {
+                if (selectedClothes.has(itemId)) {
+                    selectedClothes.delete(itemId);
+                } else {
+                    selectedClothes.add(itemId);
+                }
+
+                if (selectedClothes.has('sage_blazer')) currentCustomer.topStyle = 'blazer';
+                else if (selectedClothes.has('corset_top')) currentCustomer.topStyle = 'corset';
+                else if (selectedClothes.has('satin_dress')) currentCustomer.topStyle = 'dress';
+                else if (selectedClothes.has('off_shoulder')) currentCustomer.topStyle = 'boho_top';
+                else if (selectedClothes.has('crop_hoodie')) currentCustomer.topStyle = 'hoodie';
+                else currentCustomer.topStyle = 'basic_tee';
+
+                if (selectedClothes.has('baggy_cargo')) currentCustomer.bottomStyle = 'cargos';
+                else if (selectedClothes.has('cream_trousers')) currentCustomer.bottomStyle = 'trousers';
+                else if (selectedClothes.has('biker_shorts')) currentCustomer.bottomStyle = 'shorts';
+                else if (selectedClothes.has('maxi_skirt')) currentCustomer.bottomStyle = 'maxi';
+                else if (selectedClothes.has('mini_skirt')) currentCustomer.bottomStyle = 'mini';
+                else currentCustomer.bottomStyle = 'none';
+
+                if (selectedClothes.has('strappy_heels')) currentCustomer.shoeStyle = 'heels';
+                else if (selectedClothes.has('gold_sneakers')) currentCustomer.shoeStyle = 'sneakers';
+                else if (selectedClothes.has('platform_boots')) currentCustomer.shoeStyle = 'boots';
+                else currentCustomer.shoeStyle = 'none';
+
+                currentCustomer.hasChain = selectedClothes.has('gold_chain');
+                currentCustomer.hasBangles = selectedClothes.has('gold_bangles');
+                currentCustomer.hasShades = selectedClothes.has('sun_shades');
+                currentCustomer.hasBag = selectedClothes.has('mini_purse') ? 'purse' : null;
+            }
+
+            triggerCustomerBounce();
+            spawnSparkles(260, 220, 6);
+        }
+
+        function handleChatSubmit() {
+            if (gameState !== 'PLAYING' || !currentCustomer) return;
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            AudioFX.chat();
+            chatInput.value = '';
+
+            chatBubbles.push({
+                sender: 'You',
+                text: text,
+                x: 165,
+                y: 350,
+                timer: 2.5
+            });
+
+            const replies = [
+                "Period! I trust you sis!",
+                "Yaaas, take your time!",
+                "Ooh I already know it's gonna eat!",
+                "You're the best stylist in town!",
+                "Love the energy in here!"
+            ];
+            const reply = replies[Math.floor(Math.random() * replies.length)];
+            setTimeout(() => {
+                if (gameState === 'PLAYING' && currentCustomer) {
+                    chatBubbles.push({
+                        sender: 'Client',
+                        text: reply,
+                        x: 270,
+                        y: 160,
+                        timer: 2.6
+                    });
+                }
+            }, 350);
+
+            currentCustomer.patience = Math.min(100, currentCustomer.patience + GAME_CONFIG.CHAT_PATIENCE_BOOST);
+            triggerCustomerBounce();
+            spawnSparkles(260, 190, 5);
+        }
+
+        function evaluateStyling() {
+            if (gameState !== 'PLAYING' || !currentCustomer) return;
+
+            if (stylingStage === 'HAIR') {
+                const req = currentCustomer.theme.required;
+                const hasAllRequired = req.every(id => selectedProducts.has(id));
+                const noExtraJunk = selectedProducts.size === req.length;
+
+                if (hasAllRequired && noExtraJunk) {
+                    AudioFX.winStar();
+                    stylingStage = 'OUTFIT';
+                    currentCustomer.topStyle = 'basic_tee';
+                    currentCustomer.patience = Math.min(100, currentCustomer.patience + 35);
+                    feedbackBanner = {
+                        text: `HAIR ATE! Now dress her: ${currentCustomer.theme.outfitAesthetic}!`,
+                        color: COLORS.sageGreen,
+                        timer: 2.5
+                    };
+                    triggerCustomerBounce();
+                    spawnSparkles(260, 210, 18);
+                } else {
+                    lives--;
+                    AudioFX.loseLife();
+                    currentCustomer.mood = 'mad';
+                    let reason = "Wrong hair products! Check her request!";
+                    if (selectedProducts.size === 0) reason = "You didn't style her hair!";
+                    else if (selectedProducts.size > req.length) reason = "Too many hair products used!";
+
+                    feedbackBanner = { text: `OOPS! ${reason} (-1 Life)`, color: '#D9534F', timer: 2.4 };
+
+                    if (lives <= 0) {
+                        gameState = 'GAMEOVER';
+                        controlsOverlay.style.display = 'none';
+                    } else {
+                        gameState = 'TRANSITION';
+                        transitionTimer = GAME_CONFIG.NEXT_CUSTOMER_SPAWN_DELAY;
+                    }
+                }
+            } else if (stylingStage === 'OUTFIT') {
+                const reqOutfit = currentCustomer.theme.requiredOutfit;
+                const hasAllOutfit = reqOutfit.every(id => selectedClothes.has(id));
+                const exactOutfitCount = selectedClothes.size === reqOutfit.length;
+
+                if (hasAllOutfit && exactOutfitCount) {
+                    stars++;
+                    AudioFX.winStar();
+                    feedbackBanner = {
+                        text: `HEAD-TO-TOE SLAY! +1 Gold Star (${stars}/${GAME_CONFIG.TARGET_STARS_TO_WIN})`,
+                        color: COLORS.gold,
+                        timer: 2.2
+                    };
+                    spawnSparkles(260, 230, 28);
+                    triggerCustomerBounce();
+
+                    if (stars >= GAME_CONFIG.TARGET_STARS_TO_WIN) {
+                        gameState = 'VICTORY';
+                        controlsOverlay.style.display = 'none';
+                    } else {
+                        gameState = 'TRANSITION';
+                        transitionTimer = GAME_CONFIG.NEXT_CUSTOMER_SPAWN_DELAY;
+                    }
+                } else {
+                    lives--;
+                    AudioFX.loseLife();
+                    currentCustomer.mood = 'mad';
+                    let reason = "Outfit didn't match her aesthetic!";
+                    if (selectedClothes.size === 0) reason = "You didn't pick any clothes or shoes!";
+                    else if (selectedClothes.size > reqOutfit.length) reason = "Too many outfit pieces selected!";
+
+                    feedbackBanner = { text: `OOPS! ${reason} (-1 Life)`, color: '#D9534F', timer: 2.4 };
+
+                    if (lives <= 0) {
+                        gameState = 'GAMEOVER';
+                        controlsOverlay.style.display = 'none';
+                    } else {
+                        gameState = 'TRANSITION';
+                        transitionTimer = GAME_CONFIG.NEXT_CUSTOMER_SPAWN_DELAY;
+                    }
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * PIXEL ART DRAWING HELPERS (Pure Canvas Shapes - Zero External Assets)
+         * ============================================================================
+         */
+        function drawPixelRect(x, y, w, h, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+        }
+
+        function drawText(text, x, y, size, color, align = 'left') {
+            ctx.fillStyle = color;
+            ctx.font = `bold ${size}px "Courier New", monospace`;
+            ctx.textAlign = align;
+            ctx.fillText(text, Math.round(x), Math.round(y));
+        }
+
+        function shiftColor(hex, amt) {
+            const num = parseInt(hex.slice(1), 16);
+            const r = Math.min(255, Math.max(0, (num >> 16) + amt));
+            const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + amt));
+            const b = Math.min(255, Math.max(0, (num & 0x0000FF) + amt));
+            return `rgb(${r},${g},${b})`;
+        }
+
+        /**
+         * Draws a realistic yet cute pixelated Black woman character with shading,
+         * hair textures, outfit (top, skirt/pants, shoes), and gold jewelry.
+         */
+        function drawPixelCharacter(x, y, customer, scale = 1.0) {
+            ctx.save();
+            ctx.translate(x, y + (customer.yOffset || 0));
+            ctx.scale(scale, scale);
+
+            const skin = customer.skinColor;
+            const skinShadow = shiftColor(skin, -24);
+            const skinHighlight = shiftColor(skin, 20);
+            const hairColor = '#18100C';
+            const hairHighlight = '#36261E';
+
+            // 1. Back Hair Layer (for long styles like Silk Press, Box Braids & Curls)
+            if (customer.currentHair === 'silk_press') {
+                drawPixelRect(-42, -38, 84, 126, hairColor);
+                drawPixelRect(-34, -30, 8, 112, hairHighlight);
+                drawPixelRect(26, -30, 8, 112, hairHighlight);
+                drawPixelRect(-18, -24, 4, 102, hairHighlight);
+            } else if (customer.currentHair === 'bouncy_curls') {
+                drawPixelRect(-46, -36, 92, 118, hairColor);
+                for (let bx = -44; bx <= 34; bx += 16) {
+                    drawPixelRect(bx, 72, 12, 16, hairColor);
+                    drawPixelRect(bx + 2, 74, 6, 8, hairHighlight);
+                }
+                drawPixelRect(-36, -24, 10, 90, hairHighlight);
+                drawPixelRect(26, -24, 10, 90, hairHighlight);
+            } else if (customer.currentHair === 'box_braids') {
+                for (let bx = -44; bx <= 36; bx += 10) {
+                    drawPixelRect(bx, -36, 7, 134, hairColor);
+                    drawPixelRect(bx + 2, -30, 2, 122, hairHighlight);
+                    if (customer.hasCuffs) {
+                        drawPixelRect(bx, 48, 7, 6, COLORS.gold);
+                        drawPixelRect(bx, 78, 7, 6, COLORS.gold);
+                    }
+                }
+            }
+
+            // 2. Shoulders, Outfit (Top, Skirt/Pants, Shoes) & Gold Jewelry
+            if (customer.topStyle === 'salon_cape') {
+                drawPixelRect(-44, 38, 88, 62, skin);
+                drawPixelRect(-12, 26, 24, 18, skinShadow);
+                drawPixelRect(-46, 48, 92, 54, COLORS.burgundy);
+                drawPixelRect(-46, 48, 92, 5, COLORS.gold);
+                drawPixelRect(-14, 48, 28, 7, COLORS.cream);
+            } else {
+                drawPixelRect(-12, 26, 24, 16, skinShadow);
+                drawPixelRect(-40, 38, 80, 14, skin);
+                drawPixelRect(-42, 46, 12, 42, skin);
+                drawPixelRect(30, 46, 12, 42, skin);
+
+                if (customer.hasBangles) {
+                    drawPixelRect(-43, 74, 14, 4, COLORS.gold);
+                    drawPixelRect(-43, 80, 14, 4, COLORS.goldLight);
+                    drawPixelRect(29, 74, 14, 4, COLORS.gold);
+                    drawPixelRect(29, 80, 14, 4, COLORS.goldLight);
+                }
+
+                if (customer.topStyle === 'hoodie') {
+                    drawPixelRect(-30, 40, 60, 32, COLORS.brownMed);
+                    drawPixelRect(-42, 44, 12, 30, COLORS.brownMed);
+                    drawPixelRect(30, 44, 12, 30, COLORS.brownMed);
+                    drawPixelRect(-12, 40, 24, 8, COLORS.brownDark);
+                } else if (customer.topStyle === 'blazer') {
+                    drawPixelRect(-32, 40, 64, 38, COLORS.sageGreen);
+                    drawPixelRect(-42, 44, 12, 36, COLORS.sageGreen);
+                    drawPixelRect(30, 44, 12, 36, COLORS.sageGreen);
+                    drawPixelRect(-10, 40, 20, 36, COLORS.cream);
+                    drawPixelRect(-12, 40, 4, 24, COLORS.gold);
+                    drawPixelRect(8, 40, 4, 24, COLORS.gold);
+                } else if (customer.topStyle === 'corset') {
+                    drawPixelRect(-26, 44, 52, 32, COLORS.burgundy);
+                    drawPixelRect(-10, 44, 2, 32, COLORS.gold);
+                    drawPixelRect(8, 44, 2, 32, COLORS.gold);
+                } else if (customer.topStyle === 'dress') {
+                    drawPixelRect(-28, 42, 56, 78, COLORS.gold);
+                    drawPixelRect(-32, 92, 64, 28, COLORS.goldLight);
+                    drawPixelRect(-22, 38, 4, 8, COLORS.gold);
+                    drawPixelRect(18, 38, 4, 8, COLORS.gold);
+                } else if (customer.topStyle === 'boho_top') {
+                    drawPixelRect(-38, 46, 76, 26, COLORS.cream);
+                    drawPixelRect(-38, 46, 76, 5, COLORS.brownLight);
+                } else {
+                    drawPixelRect(-28, 42, 56, 34, COLORS.cream);
+                }
+
+                drawPixelRect(-22, 76, 16, 62, skin);
+                drawPixelRect(6, 76, 16, 62, skin);
+
+                if (customer.bottomStyle === 'cargos') {
+                    drawPixelRect(-28, 74, 24, 64, COLORS.sageGreen);
+                    drawPixelRect(4, 74, 24, 64, COLORS.sageGreen);
+                    drawPixelRect(-32, 96, 8, 16, COLORS.brownDark);
+                    drawPixelRect(24, 96, 8, 16, COLORS.brownDark);
+                } else if (customer.bottomStyle === 'trousers') {
+                    drawPixelRect(-27, 74, 23, 64, COLORS.cream);
+                    drawPixelRect(4, 74, 23, 64, COLORS.cream);
+                    drawPixelRect(-27, 74, 54, 5, COLORS.gold);
+                } else if (customer.bottomStyle === 'shorts') {
+                    drawPixelRect(-26, 74, 22, 26, COLORS.brownDark);
+                    drawPixelRect(4, 74, 22, 26, COLORS.brownDark);
+                } else if (customer.bottomStyle === 'maxi') {
+                    drawPixelRect(-30, 74, 60, 62, COLORS.brownMed);
+                    drawPixelRect(-32, 114, 64, 22, COLORS.brownLight);
+                } else if (customer.bottomStyle === 'mini') {
+                    drawPixelRect(-28, 74, 56, 26, COLORS.burgundy);
+                    drawPixelRect(-28, 95, 56, 5, COLORS.gold);
+                }
+
+                if (customer.shoeStyle === 'heels') {
+                    drawPixelRect(-24, 134, 18, 10, COLORS.gold);
+                    drawPixelRect(6, 134, 18, 10, COLORS.gold);
+                    drawPixelRect(-22, 130, 14, 3, COLORS.goldLight);
+                    drawPixelRect(8, 130, 14, 3, COLORS.goldLight);
+                } else if (customer.shoeStyle === 'sneakers') {
+                    drawPixelRect(-26, 132, 22, 12, COLORS.cream);
+                    drawPixelRect(4, 132, 22, 12, COLORS.cream);
+                    drawPixelRect(-26, 140, 22, 4, COLORS.gold);
+                    drawPixelRect(4, 140, 22, 4, COLORS.gold);
+                } else if (customer.shoeStyle === 'boots') {
+                    drawPixelRect(-25, 114, 20, 30, COLORS.brownDark);
+                    drawPixelRect(5, 114, 20, 30, COLORS.brownDark);
+                    drawPixelRect(-25, 138, 20, 6, COLORS.gold);
+                    drawPixelRect(5, 138, 20, 6, COLORS.gold);
+                }
+
+                if (customer.hasChain) {
+                    drawPixelRect(-14, 42, 28, 3, COLORS.gold);
+                    drawPixelRect(-10, 45, 20, 3, COLORS.gold);
+                    drawPixelRect(-4, 48, 8, 5, COLORS.goldLight);
+                }
+
+                if (customer.hasBag === 'purse') {
+                    drawPixelRect(30, 78, 18, 14, COLORS.gold);
+                    drawPixelRect(34, 72, 10, 6, COLORS.burgundy);
+                }
+            }
+
+            // 3. Sculpted Head & Jawline Shading
+            drawPixelRect(-27, -34, 54, 48, skin);
+            drawPixelRect(-22, 14, 44, 10, skin);
+            drawPixelRect(-14, 24, 28, 5, skin);
+            drawPixelRect(-27, -6, 4, 20, skinShadow);
+            drawPixelRect(23, -6, 4, 20, skinShadow);
+            drawPixelRect(-22, 14, 4, 9, skinShadow);
+            drawPixelRect(18, 14, 4, 9, skinShadow);
+            drawPixelRect(-10, -24, 20, 6, skinHighlight);
+            drawPixelRect(-20, -4, 7, 5, skinHighlight);
+            drawPixelRect(13, -4, 7, 5, skinHighlight);
+
+            // Ears
+            drawPixelRect(-32, -10, 5, 14, skinShadow);
+            drawPixelRect(27, -10, 5, 14, skinShadow);
+
+            // 4. Top / Front Hairstyles
+            if (customer.currentHair === 'starter_fro') {
+                drawPixelRect(-36, -54, 72, 28, hairColor);
+                drawPixelRect(-40, -44, 80, 18, hairColor);
+                drawPixelRect(-26, -48, 12, 8, hairHighlight);
+                drawPixelRect(12, -46, 14, 8, hairHighlight);
+            } else if (customer.currentHair === 'afro_puff') {
+                drawPixelRect(-38, -76, 76, 42, hairColor);
+                drawPixelRect(-44, -68, 88, 28, hairColor);
+                drawPixelRect(-24, -70, 16, 12, hairHighlight);
+                drawPixelRect(8, -64, 14, 10, hairHighlight);
+                drawPixelRect(-16, -38, 32, 6, COLORS.gold);
+                drawPixelRect(-28, -34, 56, 8, hairColor);
+            } else if (customer.currentHair === 'sleek_bun') {
+                drawPixelRect(-18, -64, 36, 28, hairColor);
+                drawPixelRect(-10, -58, 10, 8, hairHighlight);
+                drawPixelRect(-28, -36, 56, 10, hairColor);
+                drawPixelRect(-2, -36, 4, 8, skinHighlight);
+            } else if (customer.currentHair === 'twist_out') {
+                drawPixelRect(-42, -52, 84, 34, hairColor);
+                drawPixelRect(-46, -34, 18, 44, hairColor);
+                drawPixelRect(28, -34, 18, 44, hairColor);
+                drawPixelRect(-34, -46, 10, 10, hairHighlight);
+                drawPixelRect(20, -44, 10, 10, hairHighlight);
+                if (customer.hasCuffs) {
+                    drawPixelRect(-44, -4, 10, 6, COLORS.gold);
+                    drawPixelRect(34, -4, 10, 6, COLORS.gold);
+                }
+            } else if (customer.currentHair === 'silk_press' || customer.currentHair === 'bouncy_curls' || customer.currentHair === 'box_braids') {
+                drawPixelRect(-32, -40, 64, 12, hairColor);
+                drawPixelRect(-1, -40, 3, 11, skinHighlight);
+            }
+
+            // Laid Baby Hair Swoops
+            if (customer.hasEdges) {
+                drawPixelRect(-24, -27, 10, 3, hairColor);
+                drawPixelRect(-21, -24, 5, 2, hairColor);
+                drawPixelRect(14, -27, 10, 3, hairColor);
+                drawPixelRect(16, -24, 5, 2, hairColor);
+            }
+
+            // Satin Bonnet Option
+            if (customer.hasBonnet) {
+                drawPixelRect(-38, -64, 76, 36, COLORS.burgundy);
+                drawPixelRect(-40, -34, 80, 8, COLORS.gold);
+            }
+
+            // 5. Realistic Pixel Eyes & Sunglasses
+            drawPixelRect(-21, -22, 13, 3, '#1A0D06');
+            drawPixelRect(8, -22, 13, 3, '#1A0D06');
+
+            if (customer.hasShades) {
+                drawPixelRect(-24, -18, 21, 13, '#1A0D06');
+                drawPixelRect(3, -18, 21, 13, '#1A0D06');
+                drawPixelRect(-3, -15, 6, 3, COLORS.gold);
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(-24, -18, 21, 13);
+                ctx.strokeRect(3, -18, 21, 13);
+            } else if (customer.mood === 'mad') {
+                drawPixelRect(-19, -15, 11, 7, '#FFFFFF');
+                drawPixelRect(8, -15, 11, 7, '#FFFFFF');
+                drawPixelRect(-15, -15, 6, 7, '#1A0D06');
+                drawPixelRect(10, -15, 6, 7, '#1A0D06');
+                drawPixelRect(-18, -19, 10, 3, '#1A0D06');
+                drawPixelRect(8, -19, 10, 3, '#1A0D06');
+            } else {
+                drawPixelRect(-21, -15, 14, 7, '#FFFFFF');
+                drawPixelRect(7, -15, 14, 7, '#FFFFFF');
+                drawPixelRect(-17, -15, 8, 7, '#2A150B');
+                drawPixelRect(9, -15, 8, 7, '#2A150B');
+                drawPixelRect(-15, -14, 4, 4, '#0D0603');
+                drawPixelRect(11, -14, 4, 4, '#0D0603');
+                drawPixelRect(-13, -14, 2, 2, '#FFFFFF');
+                drawPixelRect(13, -14, 2, 2, '#FFFFFF');
+                drawPixelRect(-23, -16, 16, 2, '#0D0603');
+                drawPixelRect(7, -16, 16, 2, '#0D0603');
+            }
+
+            // 6. Sculpted Nose & Highlight
+            drawPixelRect(-3, -6, 6, 8, skinShadow);
+            drawPixelRect(-1, -7, 2, 7, skinHighlight);
+            drawPixelRect(-5, 0, 10, 3, skinShadow);
+
+            // 7. Full Two-Tone Lips
+            if (customer.mood === 'mad') {
+                drawPixelRect(-8, 10, 16, 4, customer.lipColor);
+            } else {
+                drawPixelRect(-9, 8, 18, 3, shiftColor(customer.lipColor, -18));
+                drawPixelRect(-8, 11, 16, 4, customer.lipColor);
+                drawPixelRect(-4, 12, 8, 2, '#FFFFFF');
+            }
+
+            // 8. Gold Bamboo Hoops
+            if (customer.hasHoops) {
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(-32, 10, 11, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(32, 10, 11, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        /**
+         * Draws pixel icons for both Hair Products & Boutique Clothing/Jewelry
+         */
+        function drawProductIcon(type, cx, cy) {
+            ctx.save();
+            ctx.translate(cx, cy);
+
+            if (type === 'iron') {
+                drawPixelRect(-16, -4, 32, 6, COLORS.burgundy);
+                drawPixelRect(-16, 4, 32, 6, COLORS.burgundy);
+                drawPixelRect(6, -3, 10, 4, COLORS.gold);
+                drawPixelRect(6, 5, 10, 4, COLORS.gold);
+            } else if (type === 'wand') {
+                drawPixelRect(-16, -3, 14, 6, COLORS.brownDark);
+                drawPixelRect(-2, -4, 20, 8, COLORS.gold);
+                drawPixelRect(2, -2, 14, 2, COLORS.cream);
+            } else if (type === 'jar') {
+                drawPixelRect(-12, -8, 24, 20, COLORS.sageGreen);
+                drawPixelRect(-13, -12, 26, 6, COLORS.gold);
+                drawPixelRect(-8, -2, 16, 8, COLORS.cream);
+            } else if (type === 'comb') {
+                drawPixelRect(-16, -2, 14, 3, COLORS.gold);
+                drawPixelRect(-2, -6, 18, 4, COLORS.burgundy);
+                for (let tx = -2; tx <= 14; tx += 3) {
+                    drawPixelRect(tx, -2, 2, 9, COLORS.burgundy);
+                }
+            } else if (type === 'butter') {
+                drawPixelRect(-14, -6, 28, 18, COLORS.brownMed);
+                drawPixelRect(-14, -10, 28, 5, COLORS.cream);
+                drawPixelRect(-8, -2, 16, 8, COLORS.gold);
+            } else if (type === 'brush') {
+                drawPixelRect(-16, -2, 22, 4, COLORS.burgundy);
+                drawPixelRect(6, -5, 10, 5, COLORS.cream);
+                drawPixelRect(-16, 2, 6, 4, COLORS.gold);
+            } else if (type === 'pick') {
+                drawPixelRect(-6, 4, 12, 10, COLORS.brownDark);
+                for (let tx = -10; tx <= 8; tx += 4) {
+                    drawPixelRect(tx, -12, 2, 16, COLORS.gold);
+                }
+            } else if (type === 'spray') {
+                drawPixelRect(-8, -4, 16, 18, COLORS.sageGreen);
+                drawPixelRect(-4, -10, 8, 6, COLORS.gold);
+                drawPixelRect(-10, -12, 14, 4, COLORS.burgundy);
+            } else if (type === 'oil') {
+                drawPixelRect(-8, -4, 16, 18, COLORS.gold);
+                drawPixelRect(-5, -10, 10, 6, COLORS.brownDark);
+                drawPixelRect(-2, -14, 4, 4, COLORS.cream);
+            } else if (type === 'cuffs') {
+                drawPixelRect(-12, -8, 8, 16, COLORS.gold);
+                drawPixelRect(4, -8, 8, 16, COLORS.gold);
+                drawPixelRect(-12, -2, 8, 3, COLORS.brownDark);
+                drawPixelRect(4, -2, 8, 3, COLORS.brownDark);
+            } else if (type === 'hoops') {
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(-6, 0, 8, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(8, 0, 8, 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (type === 'bonnet') {
+                drawPixelRect(-15, -10, 30, 18, COLORS.burgundy);
+                drawPixelRect(-16, 4, 32, 6, COLORS.gold);
+                drawPixelRect(-4, -13, 8, 4, COLORS.gold);
+            } else if (type === 'hoodie') {
+                drawPixelRect(-14, -10, 28, 18, COLORS.brownMed);
+                drawPixelRect(-8, -12, 16, 6, COLORS.brownDark);
+            } else if (type === 'blazer') {
+                drawPixelRect(-15, -12, 30, 22, COLORS.sageGreen);
+                drawPixelRect(-5, -12, 10, 20, COLORS.cream);
+                drawPixelRect(-6, -12, 2, 12, COLORS.gold);
+                drawPixelRect(4, -12, 2, 12, COLORS.gold);
+            } else if (type === 'corset') {
+                drawPixelRect(-12, -10, 24, 20, COLORS.burgundy);
+                drawPixelRect(-5, -10, 2, 20, COLORS.gold);
+                drawPixelRect(3, -10, 2, 20, COLORS.gold);
+            } else if (type === 'dress') {
+                drawPixelRect(-10, -12, 20, 12, COLORS.gold);
+                drawPixelRect(-14, 0, 28, 12, COLORS.goldLight);
+            } else if (type === 'boho_top') {
+                drawPixelRect(-16, -8, 32, 14, COLORS.cream);
+                drawPixelRect(-16, -8, 32, 4, COLORS.brownLight);
+            } else if (type === 'cargos') {
+                drawPixelRect(-12, -12, 10, 24, COLORS.sageGreen);
+                drawPixelRect(2, -12, 10, 24, COLORS.sageGreen);
+                drawPixelRect(-15, -2, 4, 8, COLORS.brownDark);
+                drawPixelRect(11, -2, 4, 8, COLORS.brownDark);
+            } else if (type === 'trousers') {
+                drawPixelRect(-11, -12, 9, 24, COLORS.cream);
+                drawPixelRect(2, -12, 9, 24, COLORS.cream);
+                drawPixelRect(-11, -12, 22, 3, COLORS.gold);
+            } else if (type === 'maxi') {
+                drawPixelRect(-13, -12, 26, 24, COLORS.brownMed);
+                drawPixelRect(-15, 4, 30, 8, COLORS.brownLight);
+            } else if (type === 'mini') {
+                drawPixelRect(-13, -8, 26, 16, COLORS.burgundy);
+                drawPixelRect(-13, 4, 26, 4, COLORS.gold);
+            } else if (type === 'shorts') {
+                drawPixelRect(-12, -8, 10, 16, COLORS.brownDark);
+                drawPixelRect(2, -8, 10, 16, COLORS.brownDark);
+            } else if (type === 'heels') {
+                drawPixelRect(-14, 4, 26, 6, COLORS.gold);
+                drawPixelRect(-14, -6, 5, 12, COLORS.gold);
+                drawPixelRect(-2, -2, 14, 6, COLORS.goldLight);
+            } else if (type === 'sneakers') {
+                drawPixelRect(-15, -4, 30, 12, COLORS.cream);
+                drawPixelRect(-15, 6, 30, 4, COLORS.gold);
+                drawPixelRect(-4, -8, 12, 5, COLORS.burgundy);
+            } else if (type === 'boots') {
+                drawPixelRect(-10, -12, 16, 20, COLORS.brownDark);
+                drawPixelRect(-10, 4, 24, 8, COLORS.brownDark);
+                drawPixelRect(-10, 10, 24, 3, COLORS.gold);
+            } else if (type === 'chain') {
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(-10, -10, 20, 14);
+                ctx.strokeRect(-13, -8, 26, 20);
+            } else if (type === 'bangles') {
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(-14, -8, 12, 16);
+                ctx.strokeRect(2, -8, 12, 16);
+            } else if (type === 'purse') {
+                drawPixelRect(-11, -4, 22, 16, COLORS.gold);
+                ctx.strokeStyle = COLORS.burgundy;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(-6, -12, 12, 8);
+            } else if (type === 'shades') {
+                drawPixelRect(-16, -6, 13, 10, COLORS.brownDark);
+                drawPixelRect(3, -6, 13, 10, COLORS.brownDark);
+                drawPixelRect(-3, -4, 6, 3, COLORS.gold);
+            }
+            ctx.restore();
+        }
+
+        function drawSalonBackground() {
+            // Warm Cream & Sage Accent Wall
+            drawPixelRect(0, 0, V_WIDTH, 390, COLORS.cream);
+            drawPixelRect(0, 270, V_WIDTH, 120, COLORS.sageLight);
+            drawPixelRect(0, 266, V_WIDTH, 6, COLORS.sageGreen);
+
+            // Checkered Brown & Cream Salon Tile Floor
+            const tileSize = 45;
+            for (let fy = 390; fy < V_HEIGHT; fy += tileSize) {
+                for (let fx = 0; fx < V_WIDTH; fx += tileSize) {
+                    const isEven = ((fx / tileSize) + (fy / tileSize)) % 2 === 0;
+                    drawPixelRect(fx, fy, tileSize, tileSize, isEven ? COLORS.brownMed : '#E8DDD1');
+                }
+            }
+
+            // Gold Framed Salon Mirror behind the styling chair
+            drawPixelRect(175, 85, 170, 210, COLORS.gold);
+            drawPixelRect(183, 93, 154, 194, '#E6F2F5');
+            drawPixelRect(195, 105, 18, 160, 'rgba(255,255,255,0.65)');
+            drawPixelRect(222, 105, 8, 160, 'rgba(255,255,255,0.45)');
+
+            // Salon Chair Base & Burgundy Cushions
+            drawPixelRect(248, 355, 24, 55, COLORS.gold);
+            drawPixelRect(215, 405, 90, 12, COLORS.brownDark);
+            drawPixelRect(195, 265, 130, 95, COLORS.burgundyDark);
+            drawPixelRect(203, 273, 114, 80, COLORS.burgundy);
+
+            // Potted Sage Plants for cozy modern vibe
+            drawPixelRect(30, 345, 42, 45, COLORS.brownDark);
+            drawPixelRect(26, 340, 50, 8, COLORS.gold);
+            drawPixelRect(35, 300, 12, 40, COLORS.sageGreen);
+            drawPixelRect(52, 290, 14, 50, '#6B8E70');
+            drawPixelRect(22, 312, 14, 28, '#6B8E70');
+
+            // Waiting Bench on the Far Left
+            drawPixelRect(16, 215, 105, 16, COLORS.brownDark);
+            drawPixelRect(22, 231, 10, 35, COLORS.brownMed);
+            drawPixelRect(104, 231, 10, 35, COLORS.brownMed);
+            drawText("WAITING", 68, 115, 12, COLORS.burgundy, 'center');
+        }
+
+        function drawHUD() {
+            drawPixelRect(0, 0, V_WIDTH, 54, COLORS.burgundyDark);
+            drawPixelRect(0, 50, V_WIDTH, 4, COLORS.gold);
+
+            drawText("HAIR WE GO", 20, 33, 22, COLORS.gold, 'left');
+            if (gameState === 'PLAYING' && currentCustomer) {
+                const stageLabel = stylingStage === 'HAIR' ? 'STEP 1: HAIR' : 'STEP 2: OUTFIT';
+                const stageBg = stylingStage === 'HAIR' ? COLORS.burgundy : COLORS.sageGreen;
+                const stageTxt = stylingStage === 'HAIR' ? COLORS.gold : COLORS.brownDark;
+                drawPixelRect(175, 12, 155, 28, stageBg);
+                drawText(stageLabel, 252, 31, 13, stageTxt, 'center');
+            }
+
+            drawText("STARS:", 350, 33, 15, COLORS.cream, 'left');
+            for (let i = 0; i < GAME_CONFIG.TARGET_STARS_TO_WIN; i++) {
+                const sx = 425 + i * 32;
+                const sy = 26;
+                const earned = i < stars;
+                drawPixelStar(sx, sy, 11, earned ? COLORS.gold : '#5A3A42');
+            }
+
+            drawText("LIVES:", 620, 33, 15, COLORS.cream, 'left');
+            for (let i = 0; i < GAME_CONFIG.STARTING_LIVES; i++) {
+                const hx = 695 + i * 32;
+                const hy = 26;
+                const alive = i < lives;
+                drawPixelHeart(hx, hy, alive ? '#E63946' : '#4A252D');
+            }
+        }
+
+        function drawPixelStar(cx, cy, r, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const a1 = (i * 72 - 90) * Math.PI / 180;
+                const a2 = (i * 72 + 36 - 90) * Math.PI / 180;
+                ctx.lineTo(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r);
+                ctx.lineTo(cx + Math.cos(a2) * (r * 0.45), cy + Math.sin(a2) * (r * 0.45));
+            }
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawPixelHeart(cx, cy, color) {
+            drawPixelRect(cx - 8, cy - 6, 6, 6, color);
+            drawPixelRect(cx + 2, cy - 6, 6, 6, color);
+            drawPixelRect(cx - 10, cy - 2, 20, 6, color);
+            drawPixelRect(cx - 6, cy + 4, 12, 4, color);
+            drawPixelRect(cx - 2, cy + 8, 4, 4, color);
+        }
+
+        function drawWaitingCustomers() {
+            waitingQueue.forEach((cust, idx) => {
+                const wx = 44 + idx * 48;
+                const wy = 175;
+                drawPixelCharacter(wx, wy, cust, 0.45);
+            });
+        }
+
+        function drawStylingStation() {
+            if (currentCustomer) {
+                const charY = stylingStage === 'OUTFIT' ? 192 : 215;
+                drawPixelCharacter(260, charY, currentCustomer, 1.0);
+
+                // Speech Bubble with her Theme Request & Patience Meter
+                drawPixelRect(130, 62, 335, 86, COLORS.cream);
+                ctx.strokeStyle = stylingStage === 'HAIR' ? COLORS.burgundy : COLORS.sageGreen;
+                ctx.lineWidth = 4;
+                ctx.strokeRect(130, 62, 335, 86);
+
+                const activeBadge = stylingStage === 'HAIR'
+                    ? `HAIR THEME: ${currentCustomer.theme.name.toUpperCase()}`
+                    : `OUTFIT VIBE: ${currentCustomer.theme.outfitAesthetic.toUpperCase()}`;
+                const activeQuote = stylingStage === 'HAIR'
+                    ? `"${currentCustomer.theme.quote}"`
+                    : `"${currentCustomer.theme.outfitQuote}"`;
+
+                drawText(activeBadge, 142, 82, 13, COLORS.burgundy, 'left');
+                drawText(activeQuote, 142, 102, 11, COLORS.brownDark, 'left');
+
+                // Patience Bar
+                drawText("PATIENCE:", 142, 126, 11, COLORS.brownMed, 'left');
+                drawPixelRect(212, 116, 238, 12, '#DDD0C8');
+                const pRatio = Math.max(0, currentCustomer.patience / 100);
+                const pColor = pRatio > 0.5 ? COLORS.sageGreen : (pRatio > 0.25 ? COLORS.gold : '#D9534F');
+                drawPixelRect(212, 116, 238 * pRatio, 12, pColor);
+            }
+
+            drawProductBoard();
+        }
+
+        function drawProductBoard() {
+            const isHairStage = stylingStage === 'HAIR';
+            const boardX = 480;
+            const boardY = 64;
+            const boardW = 400;
+            const boardH = 432;
+
+            drawPixelRect(boardX, boardY, boardW, boardH, COLORS.brownDark);
+            drawPixelRect(boardX + 4, boardY + 4, boardW - 8, boardH - 8, isHairStage ? '#4E2F1D' : '#3E1A24');
+            drawText(
+                isHairStage ? "CLICK HAIR PRODUCTS (STAGE 1)" : "PICK SHIRT, BOTTOMS, SHOES & BLING",
+                boardX + boardW / 2,
+                boardY + 24,
+                12,
+                COLORS.gold,
+                'center'
+            );
+
+            productHitboxes = [];
+            const itemsList = isHairStage ? PRODUCTS : CLOTHING_ITEMS;
+            const activeSet = isHairStage ? selectedProducts : selectedClothes;
+            const cols = 3;
+            const cardW = 116;
+            const cardH = isHairStage ? 88 : 60;
+            const gapX = 12;
+            const gapY = isHairStage ? 10 : 6;
+            const startX = boardX + 14;
+            const startY = boardY + 36;
+
+            itemsList.forEach((prod, idx) => {
+                const col = idx % cols;
+                const row = Math.floor(idx / cols);
+                const px = startX + col * (cardW + gapX);
+                const py = startY + row * (cardH + gapY);
+                const isSelected = activeSet.has(prod.id);
+
+                productHitboxes.push({ id: prod.id, x: px, y: py, w: cardW, h: cardH });
+
+                drawPixelRect(px, py, cardW, cardH, isSelected ? COLORS.sageGreen : COLORS.cream);
+                ctx.strokeStyle = isSelected ? COLORS.gold : COLORS.brownLight;
+                ctx.lineWidth = isSelected ? 4 : 2;
+                ctx.strokeRect(px, py, cardW, cardH);
+
+                if (isHairStage) {
+                    drawProductIcon(prod.icon, px + cardW / 2, py + 30);
+                    drawText(prod.name, px + cardW / 2, py + 62, 11, COLORS.brownDark, 'center');
+                    drawText(prod.desc, px + cardW / 2, py + 76, 9, isSelected ? COLORS.burgundyDark : COLORS.brownMed, 'center');
+                } else {
+                    drawProductIcon(prod.icon, px + cardW / 2, py + 20);
+                    drawText(prod.name, px + cardW / 2, py + 43, 10, COLORS.brownDark, 'center');
+                    drawText(prod.desc, px + cardW / 2, py + 54, 8, isSelected ? COLORS.burgundyDark : COLORS.brownMed, 'center');
+                }
+
+                if (isSelected) {
+                    drawText("✓", px + cardW - 12, py + 15, 13, COLORS.burgundy, 'center');
+                }
+            });
+        }
+
+        function drawOverlayScreens() {
+            actionButtons = [];
+
+            if (feedbackBanner) {
+                drawPixelRect(100, 445, 700, 42, COLORS.brownDark);
+                ctx.strokeStyle = feedbackBanner.color;
+                ctx.lineWidth = 4;
+                ctx.strokeRect(100, 445, 700, 42);
+                drawText(feedbackBanner.text, 450, 471, 15, feedbackBanner.color, 'center');
+            }
+
+            chatBubbles.forEach(b => {
+                const bw = Math.min(280, b.text.length * 8 + 30);
+                drawPixelRect(b.x - bw / 2, b.y - 22, bw, 30, b.sender === 'You' ? COLORS.burgundy : COLORS.sageGreen);
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(b.x - bw / 2, b.y - 22, bw, 30);
+                drawText(`${b.sender}: ${b.text}`, b.x, b.y - 3, 11, b.sender === 'You' ? COLORS.cream : COLORS.brownDark, 'center');
+            });
+
+            if (gameState === 'START') {
+                drawPixelRect(95, 72, V_WIDTH - 190, V_HEIGHT - 144, COLORS.burgundyDark);
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 6;
+                ctx.strokeRect(95, 72, V_WIDTH - 190, V_HEIGHT - 144);
+
+                drawText("HAIR WE GO", V_WIDTH / 2, 138, 36, COLORS.gold, 'center');
+                drawText("Black-Owned Hair & Style Boutique", V_WIDTH / 2, 172, 17, COLORS.sageLight, 'center');
+
+                drawText("HOW TO PLAY:", V_WIDTH / 2, 218, 17, COLORS.cream, 'center');
+                drawText("1. Click Hair Products to slay her requested hairstyle.", V_WIDTH / 2, 248, 13, COLORS.cream, 'center');
+                drawText("2. Press [ENTER] -> Dress her in Shirts, Skirts/Pants, Shoes & Gold!", V_WIDTH / 2, 274, 13, COLORS.cream, 'center');
+                drawText("3. Type compliments in the chat bar to boost her patience.", V_WIDTH / 2, 300, 13, COLORS.cream, 'center');
+                drawText("4. Earn 5 Gold Stars to win! You have 3 Lives!", V_WIDTH / 2, 326, 13, COLORS.goldLight, 'center');
+
+                const startBtn = { id: 'START_GAME', x: V_WIDTH / 2 - 125, y: 364, w: 250, h: 52 };
+                actionButtons.push(startBtn);
+                drawPixelRect(startBtn.x, startBtn.y, startBtn.w, startBtn.h, COLORS.sageGreen);
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 4;
+                ctx.strokeRect(startBtn.x, startBtn.y, startBtn.w, startBtn.h);
+                drawText("OPEN SALON ▶", V_WIDTH / 2, 396, 20, COLORS.brownDark, 'center');
+            } else if (gameState === 'VICTORY' || gameState === 'GAMEOVER') {
+                const isWin = gameState === 'VICTORY';
+                drawPixelRect(130, 110, V_WIDTH - 260, V_HEIGHT - 220, COLORS.burgundyDark);
+                ctx.strokeStyle = isWin ? COLORS.gold : '#D9534F';
+                ctx.lineWidth = 6;
+                ctx.strokeRect(130, 110, V_WIDTH - 260, V_HEIGHT - 220);
+
+                drawText(
+                    isWin ? "5-STAR STYLIST QUEEN!" : "SALON CLOSED!",
+                    V_WIDTH / 2,
+                    185,
+                    32,
+                    isWin ? COLORS.gold : '#FF7B7B',
+                    'center'
+                );
+                drawText(
+                    isWin
+                        ? "You slayed all 5 clients' hair & outfits!"
+                        : "You ran out of lives! Keep practicing your styling!",
+                    V_WIDTH / 2,
+                    232,
+                    16,
+                    COLORS.cream,
+                    'center'
+                );
+                drawText(`Final Stars Earned: ${stars} / ${GAME_CONFIG.TARGET_STARS_TO_WIN}`, V_WIDTH / 2, 272, 18, COLORS.sageLight, 'center');
+
+                // Try Again / Play Again Button
+                const retryBtn = { id: 'RETRY_GAME', x: V_WIDTH / 2 - 225, y: 325, w: 205, h: 52 };
+                actionButtons.push(retryBtn);
+                drawPixelRect(retryBtn.x, retryBtn.y, retryBtn.w, retryBtn.h, COLORS.sageGreen);
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 4;
+                ctx.strokeRect(retryBtn.x, retryBtn.y, retryBtn.w, retryBtn.h);
+                drawText(isWin ? "PLAY AGAIN" : "TRY AGAIN", retryBtn.x + retryBtn.w / 2, 357, 17, COLORS.brownDark, 'center');
+
+                // Home Screen Button
+                const homeBtn = { id: 'HOME_SCREEN', x: V_WIDTH / 2 + 20, y: 325, w: 205, h: 52 };
+                actionButtons.push(homeBtn);
+                drawPixelRect(homeBtn.x, homeBtn.y, homeBtn.w, homeBtn.h, COLORS.burgundy);
+                ctx.strokeStyle = COLORS.gold;
+                ctx.lineWidth = 4;
+                ctx.strokeRect(homeBtn.x, homeBtn.y, homeBtn.w, homeBtn.h);
+                drawText("HOME SCREEN", homeBtn.x + homeBtn.w / 2, 357, 17, COLORS.gold, 'center');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * MAIN GAME LOOP & UPDATE
+         * ============================================================================
+         */
+        function update(dt) {
+            if (feedbackBanner) {
+                feedbackBanner.timer -= dt;
+                if (feedbackBanner.timer <= 0) feedbackBanner = null;
+            }
+
+            chatBubbles.forEach(b => b.timer -= dt);
+            chatBubbles = chatBubbles.filter(b => b.timer > 0);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= dt * 1.4;
+            });
+            particles = particles.filter(p => p.life > 0);
+
+            if (currentCustomer) {
+                if (currentCustomer.yOffset < 0 || currentCustomer.vy !== 0) {
+                    currentCustomer.yOffset += currentCustomer.vy;
+                    currentCustomer.vy += GAME_CONFIG.BOUNCE_GRAVITY;
+                    if (currentCustomer.yOffset >= 0) {
+                        currentCustomer.yOffset = 0;
+                        currentCustomer.vy = 0;
+                    }
+                }
+            }
+
+            if (gameState === 'PLAYING' && currentCustomer) {
+                currentCustomer.patience -= GAME_CONFIG.PATIENCE_DRAIN_SPEED * dt;
+
+                if (currentCustomer.patience <= 30) {
+                    currentCustomer.mood = 'impatient';
+                } else {
+                    currentCustomer.mood = 'happy';
+                }
+
+                if (currentCustomer.patience <= 0) {
+                    currentCustomer.patience = 0;
+                    currentCustomer.mood = 'mad';
+                    lives--;
+                    AudioFX.loseLife();
+                    feedbackBanner = { text: "TIME'S UP! She got tired of waiting! (-1 Life)", color: '#D9534F', timer: 2.3 };
+
+                    if (lives <= 0) {
+                        gameState = 'GAMEOVER';
+                        controlsOverlay.style.display = 'none';
+                    } else {
+                        gameState = 'TRANSITION';
+                        transitionTimer = GAME_CONFIG.NEXT_CUSTOMER_SPAWN_DELAY;
+                    }
+                }
+            } else if (gameState === 'TRANSITION') {
+                transitionTimer -= dt;
+                if (transitionTimer <= 0) {
+                    spawnNextCustomer();
+                }
+            }
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, V_WIDTH, V_HEIGHT);
+            drawSalonBackground();
+            drawHUD();
+            drawWaitingCustomers();
+            drawStylingStation();
+
+            particles.forEach(p => {
+                drawPixelRect(p.x, p.y, p.size, p.size, p.color);
+            });
+
+            drawOverlayScreens();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.1, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * ============================================================================
+         * MOUSE, TOUCH & KEYBOARD CONTROLS
+         * ============================================================================
+         */
+        function getVirtualCoords(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: ((clientX - rect.left) / rect.width) * V_WIDTH,
+                y: ((clientY - rect.top) / rect.height) * V_HEIGHT
+            };
+        }
+
+        function handlePointerDown(clientX, clientY) {
+            const pos = getVirtualCoords(clientX, clientY);
+
+            // Check overlay buttons first (Start, Retry, Home Screen)
+            for (const btn of actionButtons) {
+                if (pos.x >= btn.x && pos.x <= btn.x + btn.w && pos.y >= btn.y && pos.y <= btn.y + btn.h) {
+                    if (btn.id === 'START_GAME' || btn.id === 'RETRY_GAME') {
+                        AudioFX.click();
+                        initGame();
+                    } else if (btn.id === 'HOME_SCREEN') {
+                        returnToHome();
+                    }
+                    return;
+                }
+            }
+
+            // Check hair product & clothing item grid hitboxes during active play
+            if (gameState === 'PLAYING') {
+                for (const box of productHitboxes) {
+                    if (pos.x >= box.x && pos.x <= box.x + box.w && pos.y >= box.y && pos.y <= box.y + box.h) {
+                        toggleProduct(box.id);
+                        return;
+                    }
+                }
+            }
+        }
+
+        canvas.addEventListener('mousedown', (e) => handlePointerDown(e.clientX, e.clientY));
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                e.preventDefault();
+                handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+
+        sendChatBtn.addEventListener('click', handleChatSubmit);
+        finishBtn.addEventListener('click', evaluateStyling);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                if (gameState === 'START' || gameState === 'VICTORY' || gameState === 'GAMEOVER') {
+                    initGame();
+                } else if (gameState === 'PLAYING') {
+                    if (document.activeElement === chatInput && chatInput.value.trim().length > 0) {
+                        handleChatSubmit();
+                    } else {
+                        evaluateStyling();
+                    }
+                }
+            }
+        });
+
+        window.onload = function () {
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
